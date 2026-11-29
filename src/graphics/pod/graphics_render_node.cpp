@@ -266,6 +266,8 @@ void GraphicsRenderNode::render(VkCommandBuffer secondary_command_buffer, uint32
 }
 
 void GraphicsRenderNode::initFramebuffer() {
+    using namespace std::literals;
+
     VkExtent2D extent = getWrittenAttachedImageResource(m_node_config->getAttachmentsConfig().front()->attachment_name)->getImageConfig()->getFormat()->getExtent2D();
     if(m_node_config->getViewportSource() == GraphicsRenderNodeConfig::ExtentSource::AUTO) {
         VkViewport viewport = m_node_config->getViewport();
@@ -291,7 +293,7 @@ void GraphicsRenderNode::initFramebuffer() {
         return getWrittenAttachmentMap().at(local_name).resource;
     };
     const std::shared_ptr<VulkanRenderPass>& render_pass_ptr = m_pipeline->getRenderPass();
-    std::string fb_name = m_node_config->getFramebufferConfig()->getName() + render_pass_ptr->getRenderPassConfig()->getName();
+    std::string fb_name = m_node_config->getFramebufferConfig()->getName() + "_"s + render_pass_ptr->getRenderPassConfig()->getName();
     m_frame_buffer = Application::GetRenderer().getResourcesManager()->create_frame_buffer(map_fn, render_pass_ptr, fb_name, m_node_config->getFramebufferConfig()->getName());
     //m_frame_buffer->init(m_device, m_node_config->getFramebufferConfig(), render_pass_ptr, map_fn);
 }

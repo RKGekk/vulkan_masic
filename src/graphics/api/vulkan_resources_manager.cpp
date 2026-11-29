@@ -341,9 +341,10 @@ const std::shared_ptr<FramebufferConfig>& VulkanResourcesManager::getFramebuffer
 }
 
 std::shared_ptr<VulkanFramebuffer> VulkanResourcesManager::create_frame_buffer(const std::function<const std::shared_ptr<RenderResource>&(const std::string&)>& attach_map, std::shared_ptr<VulkanRenderPass> render_pass_ptr, std::string framebuffer_name, std::string framebuffer_type_name) {
-	std::shared_ptr<FramebufferConfig> fb_config_template = m_framebuffer_config_map.at(framebuffer_type_name);
+	if(m_framebuffer_buffer_map.contains(framebuffer_name)) return m_framebuffer_buffer_map[framebuffer_name];
 
 	std::shared_ptr<VulkanFramebuffer> frame_buffer = std::make_shared<VulkanFramebuffer>(m_device, framebuffer_name);
+	std::shared_ptr<FramebufferConfig> fb_config_template = m_framebuffer_config_map.at(framebuffer_type_name);
 	frame_buffer->init(std::move(fb_config_template), std::move(render_pass_ptr), attach_map);
 
 	m_framebuffer_buffer_map[framebuffer_name] = frame_buffer;

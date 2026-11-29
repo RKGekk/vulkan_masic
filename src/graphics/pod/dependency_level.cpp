@@ -114,15 +114,13 @@ void DependencyLevel::recordCommandBuffer() {
             }
 
             bool is_dirty_write = isDirtyWrite(fb);
-            if(is_dirty_write) {
-                cmd_batch->beginPrimaryCommandBuffer(
-                    [this, &fbuff = fb]
-                    (VkCommandBuffer primary_command_buffer){
-                        TransitionResourcesToProperState(primary_command_buffer, fbuff);
-                    }
-                );
-                cmd_batch->endPrimaryCommandBuffer();
-            }
+            cmd_batch->beginPrimaryCommandBuffer(
+                [this, &fbuff = fb]
+                (VkCommandBuffer primary_command_buffer){
+                    TransitionResourcesToProperState(primary_command_buffer, fbuff);
+                }
+            );
+            cmd_batch->endPrimaryCommandBuffer();
         }
     }
 }
