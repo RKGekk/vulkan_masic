@@ -29,6 +29,7 @@ public:
         uint32_t family_index;
         size_t frame_id;
         size_t thread_id;
+        VkCommandBufferUsageFlags usage_flags;
     };
 
     CommandBatch(VkDevice device, std::string name);
@@ -49,7 +50,7 @@ public:
     void addCommandBufer(std::vector<VkCommandBuffer> command_buffers);
     void addResource(std::shared_ptr<RenderResource> resource);
 
-    void beginCommandBuffer(VkCommandBufferBeginInfo* p_begin_info = nullptr, size_t index = SELECT_ALL_BUFFERS) const;
+    void beginCommandBuffer(VkCommandBufferBeginInfo* p_begin_info = nullptr, VkCommandBufferUsageFlags usage_flags = 0u, size_t index = SELECT_ALL_BUFFERS) const;
     void endCommandBuffer(size_t index = SELECT_ALL_BUFFERS) const;
 
     PoolTypeEnum getPoolType() const;

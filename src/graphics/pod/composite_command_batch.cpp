@@ -16,8 +16,8 @@ bool CompositeCommandBatch::init(std::shared_ptr<VulkanFramebuffer> fb, size_t f
 
     m_name = std::move(name);
     m_frame_buffer = std::move(fb);
-    m_primary_command_buffer = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::GRAPICS, VK_COMMAND_BUFFER_LEVEL_PRIMARY, frame_id, thread_id, 1u, m_name + "_primary"s);
-    m_secondary_command_buffer = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::GRAPICS, VK_COMMAND_BUFFER_LEVEL_SECONDARY, frame_id, thread_id, command_buffer_count, m_name + "_secondary"s);
+    m_primary_command_buffer = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::GRAPICS, VK_COMMAND_BUFFER_LEVEL_PRIMARY, frame_id, thread_id, 1u, 0u, m_name + "_primary"s);
+    m_secondary_command_buffer = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::GRAPICS, VK_COMMAND_BUFFER_LEVEL_SECONDARY, frame_id, thread_id, command_buffer_count, VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT, m_name + "_secondary"s);
 
     m_recorded_primary = false;
     m_recorded_secondary = std::vector<bool>(command_buffer_count, false);
@@ -75,10 +75,10 @@ void CompositeCommandBatch::beginSecondaryCommandBuffer(const std::string& subpa
     VkCommandBufferBeginInfo secondary_begin_info = {};
     secondary_begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     secondary_begin_info.pNext = nullptr;
-    secondary_begin_info.flags = 0u;
+    secondary_begin_info.flags = VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT;
     secondary_begin_info.pInheritanceInfo = &inherit_info;
 
-    m_secondary_command_buffer->beginCommandBuffer(&secondary_begin_info, index);
+    m_secondary_command_buffer->beginCommandBuffer(&secondary_begin_info, 0u, index);
 }
 
 void CompositeCommandBatch::endPrimaryCommandBuffer() {

@@ -103,7 +103,7 @@ void CommandBatch::addCommandBufer(std::vector<VkCommandBuffer> command_buffers)
     );
 }
 
-void CommandBatch::beginCommandBuffer(VkCommandBufferBeginInfo* p_begin_info, size_t index) const {
+void CommandBatch::beginCommandBuffer(VkCommandBufferBeginInfo* p_begin_info, VkCommandBufferUsageFlags usage_flags, size_t index) const {
     m_cmd_mgr->setCommandPoolDirty(m_batch_info->command_level, m_batch_info->frame_id, m_batch_info->thread_id);
 
     if (p_begin_info) {
@@ -130,7 +130,7 @@ void CommandBatch::beginCommandBuffer(VkCommandBufferBeginInfo* p_begin_info, si
     VkCommandBufferBeginInfo begin_info = {};
     begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     begin_info.pNext = nullptr;
-    begin_info.flags = 0u;
+    begin_info.flags = usage_flags | m_batch_info->usage_flags;
     begin_info.pInheritanceInfo = NULL;
 
     if(index == SELECT_ALL_BUFFERS) {

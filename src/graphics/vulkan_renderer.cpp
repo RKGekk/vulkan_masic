@@ -110,7 +110,7 @@ bool VulkanRenderer::init(std::shared_ptr<VulkanDevice> device, std::shared_ptr<
         per_frame->present_render_node->addReadDependency(swapchain_images.at(i), "swapchain_image"s);
         per_frame->render_graph->add_pass(per_frame->present_render_node);
 
-        per_frame->copy_command = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::TRANSFER, VK_COMMAND_BUFFER_LEVEL_PRIMARY, i, 0u, 1u, "cpy_buffer_frame_"s + std::to_string(i));
+        per_frame->copy_command = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::TRANSFER, VK_COMMAND_BUFFER_LEVEL_PRIMARY, i, 0u, 1u, 0u, "cpy_buffer_frame_"s + std::to_string(i));
         
         per_frame->frame_index = i;
 
@@ -201,7 +201,7 @@ std::shared_ptr<VulkanBuffer> VulkanRenderer::makeTransferCommand(std::string bu
     using namespace std::literals;
     size_t import_cpy_cmd_frame = frame_index == LAST_AVAILABLE_FRAME ? getLastFrame() : frame_index;
     std::string vtx_cpy_cmd_name = "cpy_cmd_"s + buffer_name + "_frame"s + std::to_string(import_cpy_cmd_frame);
-	std::shared_ptr<CommandBatch> copy_cmd = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::TRANSFER, VK_COMMAND_BUFFER_LEVEL_PRIMARY, import_cpy_cmd_frame, 0u, 1u, vtx_cpy_cmd_name);
+	std::shared_ptr<CommandBatch> copy_cmd = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::TRANSFER, VK_COMMAND_BUFFER_LEVEL_PRIMARY, import_cpy_cmd_frame, 0u, 1u, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, vtx_cpy_cmd_name);
     copy_cmd->beginCommandBuffer();
     std::shared_ptr<VulkanBuffer> data_buffer = m_resources_manager->create_buffer(buffer_name, buffer_type, std::move(cpu_resource), copy_cmd);
     copy_cmd->endCommandBuffer();
@@ -214,7 +214,7 @@ std::shared_ptr<VulkanImageBuffer> VulkanRenderer::makeTransferImgCommand(const 
     using namespace std::literals;
     size_t import_cpy_cmd_frame = frame_index == LAST_AVAILABLE_FRAME ? getLastFrame() : frame_index;
     std::string texture_cpy_cmd_name = "image_cpy_cmd_"s + path_to_file + "_frame"s + std::to_string(import_cpy_cmd_frame);
-	std::shared_ptr<CommandBatch> copy_cmd = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::TRANSFER, VK_COMMAND_BUFFER_LEVEL_PRIMARY, import_cpy_cmd_frame, 0u, 1u, texture_cpy_cmd_name);
+	std::shared_ptr<CommandBatch> copy_cmd = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::TRANSFER, VK_COMMAND_BUFFER_LEVEL_PRIMARY, import_cpy_cmd_frame, 0u, 1u, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, texture_cpy_cmd_name);
     copy_cmd->beginCommandBuffer();
 	std::shared_ptr<VulkanImageBuffer> image_buffer = m_resources_manager->create_image(path_to_file, copy_cmd);
     copy_cmd->endCommandBuffer();
@@ -227,7 +227,7 @@ std::shared_ptr<VulkanImageBuffer> VulkanRenderer::makeTransferImgCommand(VkExte
     using namespace std::literals;
     size_t import_cpy_cmd_frame = frame_index == LAST_AVAILABLE_FRAME ? getLastFrame() : frame_index;
     std::string texture_cpy_cmd_name = "image_cpy_cmd_"s + image_name + "_frame"s + std::to_string(import_cpy_cmd_frame);
-	std::shared_ptr<CommandBatch> copy_cmd = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::TRANSFER, VK_COMMAND_BUFFER_LEVEL_PRIMARY, import_cpy_cmd_frame, 0u, 1u, texture_cpy_cmd_name);
+	std::shared_ptr<CommandBatch> copy_cmd = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::TRANSFER, VK_COMMAND_BUFFER_LEVEL_PRIMARY, import_cpy_cmd_frame, 0u, 1u, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, texture_cpy_cmd_name);
     copy_cmd->beginCommandBuffer();
 	std::shared_ptr<VulkanImageBuffer> image_buffer = m_resources_manager->create_image(std::move(cpu_resource), copy_cmd, extent, image_name, resource_type_name);
     copy_cmd->endCommandBuffer();
@@ -293,8 +293,9 @@ void VulkanRenderer::recordCommandBuffer(unsigned image_index) {
     per_frame_data->submission_buffers.clear();
 
     const std::vector<std::shared_ptr<DependencyLevel>>& dependency_levels = m_per_frame[image_index]->render_graph->getDependencyLevels();
-    for (auto rev_it = dependency_levels.crbegin(); rev_it != dependency_levels.crend(); ++rev_it) {
-        const std::shared_ptr<DependencyLevel>& dependency_lvl = *rev_it;
+    //for (auto rev_it = dependency_levels.crbegin(); rev_it != dependency_levels.crend(); ++rev_it) {
+    for (auto dl_it = dependency_levels.cbegin(); dl_it != dependency_levels.cend(); ++dl_it) {
+        const std::shared_ptr<DependencyLevel>& dependency_lvl = *dl_it;
         dependency_lvl->recordCommandBuffer();
         const std::map<size_t, std::unordered_set<std::shared_ptr<VulkanFramebuffer>>>& order_to_fb_map = dependency_lvl->getOrderToFBmap();
         if(order_to_fb_map.empty() && dependency_lvl->getNodes().size() > 0u) {

@@ -80,7 +80,9 @@ void VulkanCommandManager::setCommandPoolDirty(VkCommandBufferLevel lvl, size_t 
         m_command_pools.at(PoolTypeEnum::GRAPICS).primary_cmd_pool_clean[frame_id] = false;
     }
     else {
-        m_command_pools.at(PoolTypeEnum::GRAPICS).secondary_cmd_pool_clean[frame_id * m_max_frames + thread_id] = false;
+        //size_t cmd_pool_id = frame_id * m_max_frames + m_max_threads * thread_id;
+        size_t cmd_pool_id = m_max_threads * thread_id + frame_id;
+        m_command_pools.at(PoolTypeEnum::GRAPICS).secondary_cmd_pool_clean[cmd_pool_id] = false;
     }
 }
 
@@ -104,14 +106,16 @@ void VulkanCommandManager::resetPool(size_t frame_id, PoolTypeEnum pool_type, Vk
     //vkResetCommandPool(m_device, m_command_pools.at(PoolTypeEnum::GRAPICS).primary_buffer_command_pools.at(frame_id), VK_COMMAND_POOL_RESET_RELEASE_RESOURCES_BIT);
 }
 
-std::shared_ptr<CommandBatch> VulkanCommandManager::allocCommandBufferPtr(PoolTypeEnum pool_type, VkCommandBufferLevel command_level, size_t frame_id, size_t thread_id, size_t buffers_count, std::string name) {
+std::shared_ptr<CommandBatch> VulkanCommandManager::allocCommandBufferPtr(PoolTypeEnum pool_type, VkCommandBufferLevel command_level, size_t frame_id, size_t thread_id, size_t buffers_count, VkCommandBufferUsageFlags usage_flags, std::string name) {
     VkCommandPool command_pool;
     CommandBufferPools& command_pools = m_command_pools.at(pool_type);
     if(command_level == VK_COMMAND_BUFFER_LEVEL_PRIMARY) {
         command_pool = command_pools.primary_buffer_command_pools[frame_id];
     }
     else {
-        command_pool = command_pools.secondary_buffer_command_pools[frame_id * m_max_frames + thread_id];
+        //size_t cmd_pool_id = frame_id * m_max_frames + m_max_threads * thread_id;
+        size_t cmd_pool_id = m_max_threads * thread_id + frame_id;
+        command_pool = command_pools.secondary_buffer_command_pools[cmd_pool_id];
     }
 
     std::shared_ptr<CommandBatch::CommandBatchInfo> batch_info = std::make_shared<CommandBatch::CommandBatchInfo>();
@@ -121,6 +125,7 @@ std::shared_ptr<CommandBatch> VulkanCommandManager::allocCommandBufferPtr(PoolTy
     batch_info->family_index = getQueueFamilyIndices().getFamilyIdx(pool_type).value();
     batch_info->frame_id = frame_id;
     batch_info->thread_id = thread_id;
+    batch_info->usage_flags = usage_flags;
     std::shared_ptr<CommandBatch> result_buffers = std::make_shared<CommandBatch>(m_device->getDevice(), std::move(name));
     result_buffers->init(buffers_count, std::move(batch_info));
 

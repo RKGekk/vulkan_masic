@@ -11,7 +11,7 @@ FrameCopyCommand::FrameCopyCommand(std::string cpy_cmd_name) {
     const std::shared_ptr<VulkanSwapChain>& swapchain = renderer.getSwapchain();
     m_max_frames = swapchain->getMaxFrames();
     for(int i = 0; i < m_max_frames; ++i) {
-        m_cpy_cmd[i] = cmd_manager->allocCommandBufferPtr(PoolTypeEnum::TRANSFER, VK_COMMAND_BUFFER_LEVEL_PRIMARY, i, 0u, 1u, cpy_cmd_name + std::to_string(i));
+        m_cpy_cmd[i] = cmd_manager->allocCommandBufferPtr(PoolTypeEnum::TRANSFER, VK_COMMAND_BUFFER_LEVEL_PRIMARY, i, 0u, 1u, 0u, cpy_cmd_name + std::to_string(i));
     }
 }
 
