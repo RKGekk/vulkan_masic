@@ -362,14 +362,11 @@ size_t RenderGraph::getLastWrittenIdentity(const std::string& global_resource_na
     if(!m_written_map.contains(global_resource_name)) return last_idx;
 
     last_idx = static_cast<int>(m_topologically_sorted_nodes.size()) - 1;
-    int max_distance = 0;
     for(const std::shared_ptr<RenderNode>& write_node : m_written_map.at(global_resource_name)) {
         if(write_node->getExecutionBypass()) continue;
 
         int write_node_idx = m_render_node_sort_idx.at(write_node);
-        int current_distance = last_idx - write_node_idx;
-        if(max_distance < current_distance) {
-            max_distance = current_distance;
+        if(write_node_idx < last_idx) {
             last_idx = write_node_idx;
         }
     }
@@ -382,14 +379,11 @@ size_t RenderGraph::getFirstWrittenIdentity(const std::string& global_resource_n
     if(!m_written_map.contains(global_resource_name)) return first_idx;
 
     first_idx = 0;
-    int max_distance = static_cast<int>(m_topologically_sorted_nodes.size()) - 1;
     for(const std::shared_ptr<RenderNode>& write_node : m_written_map.at(global_resource_name)) {
         if(write_node->getExecutionBypass()) continue;
 
         int write_node_idx = m_render_node_sort_idx.at(write_node);
-        int current_distance = first_idx - write_node_idx;;
-        if(max_distance > current_distance) {
-            max_distance = current_distance;
+        if(write_node_idx > first_idx) {
             first_idx = write_node_idx;
         }
     }

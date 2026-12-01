@@ -378,6 +378,7 @@ std::shared_ptr<GraphicsRenderNodeConfig>& GraphicsRenderNode::getGraphicsRender
 void GraphicsRenderNode::TransitionResourcesToProperState(VkCommandBuffer primary_command_buffer) {
     std::shared_ptr<RenderGraph> render_graph = m_render_graph.lock();
     const std::shared_ptr<VulkanRenderPass>& render_pass_ptr = m_pipeline->getRenderPass();
+    size_t my_pos = render_graph->getTopologicalIdentity(shared_from_this());
 
     for(const auto&[gloabal_name, att_slot] : getWrittenResourcesMap()){
         RenderResource::Type att_slot_res_type = att_slot.resource->getType();
@@ -386,10 +387,9 @@ void GraphicsRenderNode::TransitionResourcesToProperState(VkCommandBuffer primar
         bool resource_is_written_in_graph = render_graph->isWrittenInGraph(gloabal_name);
         bool resource_is_read_in_graph = render_graph->isReadInGraph(gloabal_name);
         bool one_state_writen = render_graph->isWrittenInSameState(gloabal_name);
-        size_t my_pos = render_graph->getTopologicalIdentity(shared_from_this());
         size_t last_written_by_node_id = render_graph->getLastWrittenIdentity(gloabal_name);
         size_t first_written_by_node_id = render_graph->getFirstWrittenIdentity(gloabal_name);
-        bool need_to_init = my_pos == last_written_by_node_id;
+        bool need_to_init = my_pos == first_written_by_node_id;
         
         if(need_to_init) {
             std::shared_ptr<VulkanImageBuffer> attached_write_resource = getAttachedImageResource(att_slot.attached_as);
@@ -399,7 +399,7 @@ void GraphicsRenderNode::TransitionResourcesToProperState(VkCommandBuffer primar
             VkImageLayout write_image_layout = attach_desc.initialLayout;
             if(current_image_layout != write_image_layout) {
                 attached_write_resource->changeLayout(primary_command_buffer, current_image_layout, write_image_layout);
-                attached_write_resource->getImageConfig()->setAfterInitLayout(write_image_layout);
+                //attached_write_resource->getImageConfig()->setAfterInitLayout(write_image_layout);
             }
             continue;
         }
