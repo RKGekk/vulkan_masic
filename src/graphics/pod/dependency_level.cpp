@@ -1,6 +1,8 @@
 #include "dependency_level.h"
 
 #include "render_node.h"
+#include "present_render_node.h"
+#include "present_render_node_config.h"
 #include "graphics_render_node.h"
 #include "graphics_render_node_config.h"
 #include "framebuffer_config.h"
@@ -16,6 +18,10 @@
 #include <algorithm>
 #include <utility>
 
+bool DependencyLevel::NodeCompare::operator()(const std::shared_ptr<RenderNode>& node_a, const std::shared_ptr<RenderNode>& node_b) const {
+    return node_a->getExecutionOrder() < node_b->getExecutionOrder();
+}
+
 DependencyLevel::DependencyLevel(int level, uint32_t image_index) : m_level(level), m_image_index(image_index) {}
 
 void DependencyLevel::destroy() {
@@ -26,6 +32,18 @@ void DependencyLevel::destroy() {
 
 const std::unordered_set<std::shared_ptr<RenderNode>>& DependencyLevel::getNodes() const {
     return m_nodes;
+}
+
+const std::unordered_set<std::shared_ptr<GraphicsRenderNode>>& DependencyLevel::getGraphicsNodes() const {
+    return m_graphics_nodes;
+}
+
+const std::unordered_set<std::shared_ptr<PresentRenderNode>>& DependencyLevel::getPresentNodes() const {
+    return m_present_nodes;
+}
+
+const std::unordered_set<std::shared_ptr<RenderNode>>& DependencyLevel::getComputeNodes() const {
+    return m_compute_nodes;
 }
 
 const std::map<size_t, std::unordered_set<std::shared_ptr<VulkanFramebuffer>>>& DependencyLevel::getOrderToFBmap() const {
@@ -40,7 +58,7 @@ const std::unordered_map<std::shared_ptr<VulkanFramebuffer>, std::unordered_set<
     return m_fb_to_pipeline_map;
 }
 
-const std::unordered_map<std::shared_ptr<VulkanPipeline>, std::unordered_set<std::shared_ptr<GraphicsRenderNode>>>& DependencyLevel::getPipelineToNodeMap() const {
+const std::unordered_map<std::shared_ptr<VulkanPipeline>, std::set<std::shared_ptr<GraphicsRenderNode>, DependencyLevel::NodeCompare>>& DependencyLevel::getPipelineToNodeMap() const {
     return m_pipeline_to_node_map;
 }
 
@@ -55,15 +73,21 @@ int DependencyLevel::getLevel() const {
 void DependencyLevel::addNode(std::shared_ptr<RenderNode> node) {
     m_nodes.insert(node);
 
-    std::shared_ptr<GraphicsRenderNode> graphics_node = std::dynamic_pointer_cast<GraphicsRenderNode>(node);
-    if(!graphics_node) return;
-
-    std::shared_ptr<VulkanFramebuffer> framebuffer = graphics_node->getFB();
-    std::shared_ptr<VulkanPipeline> pipeline = graphics_node->getPipeline();
-    m_order_to_fb_map[framebuffer->getRenderpass()->getRenderPassConfig()->getPriority()].insert(framebuffer);
-    m_fb_to_node_map[framebuffer].insert(graphics_node);
-    m_fb_to_pipeline_map[framebuffer].insert(pipeline);
-    m_pipeline_to_node_map[pipeline].insert(graphics_node);
+    if(std::shared_ptr<GraphicsRenderNode> graphics_node = std::dynamic_pointer_cast<GraphicsRenderNode>(node)) {
+        m_graphics_nodes.insert(graphics_node);
+        std::shared_ptr<VulkanFramebuffer> framebuffer = graphics_node->getFB();
+        std::shared_ptr<VulkanPipeline> pipeline = graphics_node->getPipeline();
+        m_order_to_fb_map[framebuffer->getRenderpass()->getRenderPassConfig()->getPriority()].insert(framebuffer);
+        m_fb_to_node_map[framebuffer].insert(graphics_node);
+        m_fb_to_pipeline_map[framebuffer].insert(pipeline);
+        m_pipeline_to_node_map[pipeline].insert(graphics_node);
+    }
+    else if(std::shared_ptr<PresentRenderNode> present_node = std::dynamic_pointer_cast<PresentRenderNode>(node)) {
+        m_present_nodes.insert(present_node);
+    }
+    else {
+        m_compute_nodes.insert(node);
+    }
 }
 
 void DependencyLevel::TransitionResourcesToProperState(VkCommandBuffer primary_command_buffer) const {

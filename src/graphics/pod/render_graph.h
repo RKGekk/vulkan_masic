@@ -27,6 +27,7 @@ public:
 	using RenderNodeList = std::vector<RenderNodePtr>;
 	using RenderNodeSet = std::unordered_set<RenderNodePtr>;
 	static const size_t NO_ID = std::numeric_limits<int>::max() / 2;
+	static const RenderNodePtr NO_RENDER_NODE;
 
 	bool init(std::shared_ptr<VulkanDevice> device, const std::shared_ptr<WindowSurface>& window, uint32_t image_index);
     void destroy();
@@ -47,18 +48,23 @@ public:
 	const RenderNodePtr& getRenderNodeByID(size_t id) const;
 	const std::vector<std::shared_ptr<DependencyLevel>>& getDependencyLevels();
 
-	RenderNodePtr getLastWritten(const RenderNodePtr& render_node, const std::string& global_resource_name) const;
-	size_t getLastWrittenIdentity(const RenderNodePtr& render_node, const std::string& global_resource_name) const;
-	bool isWrittenInGraph(const std::string& gloabal_resuorce_name) const;
+	const RenderNodePtr& getMostRecentWritten(const RenderNodePtr& render_node, const std::string& global_resource_name) const;
+	RenderNodePtr getAnyWritten(const std::string& global_resource_name) const;
+	size_t getMostRecentWrittenIdentity(const RenderNodePtr& render_node, const std::string& global_resource_name) const;
+	size_t getLastWrittenIdentity(const std::string& global_resource_name) const;
+	size_t getFirstWrittenIdentity(const std::string& global_resource_name) const;
+	bool isWrittenInGraph(const std::string& global_resource_name) const;
+	bool isWrittenInSameState(const std::string& global_resource_name) const;
+	
 	const RenderNodeSet& getWrittenBy(const std::string& global_resource_name) const;
 
-	RenderNodePtr getLastRead(const RenderNodePtr& render_node, const std::string& global_resource_name) const;
-	size_t getLastReadIdentity(const RenderNodePtr& render_node, const std::string& global_resource_name) const;
+	RenderNodePtr getMostRecentRead(const RenderNodePtr& render_node, const std::string& global_resource_name) const;
+	size_t getMostRecentReadIdentity(const RenderNodePtr& render_node, const std::string& global_resource_name) const;
 	size_t getTopologicalIdentity(const RenderNodePtr& render_node) const;
 	bool isReadInGraph(const std::string& global_resource_name) const;
 	const RenderNodeSet& getReadBy(const std::string& global_resource_name) const;
 
-	size_t getLastRWIdentity(const RenderNodePtr& render_node, const std::string& global_resource_name) const;
+	size_t getMostRecentRWIdentity(const RenderNodePtr& render_node, const std::string& global_resource_name) const;
 
 private:
 
@@ -75,6 +81,7 @@ private:
 	std::unordered_map<RenderNodePtr, RenderNodeSet> m_rev_adjency_list; // Read To Write
 	RenderNodeList m_topologically_sorted_nodes;
 	std::unordered_map<RenderNodePtr, size_t> m_render_node_sort_idx;
+	std::unordered_map<RenderNodePtr, size_t> m_render_node_dependency_level;
 	std::vector<std::shared_ptr<DependencyLevel>> m_dependency_levels;
 	bool m_sorted;
 	uint32_t m_image_index;

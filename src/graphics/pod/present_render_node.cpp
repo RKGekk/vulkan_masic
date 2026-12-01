@@ -82,7 +82,7 @@ void PresentRenderNode::TransitionResourcesToProperState(VkCommandBuffer primary
 
         const std::shared_ptr<VulkanImageBuffer>& current_resource = getReadAttachedImageResource(att_slot.attached_as);
         const std::shared_ptr<ImageBufferConfig>& current_resource_cfg = current_resource->getImageConfig();
-        size_t last_rw_by_node_id = render_graph->getLastRWIdentity(shared_from_this(), read_resource_gloabal_name);
+        size_t last_rw_by_node_id = render_graph->getMostRecentRWIdentity(shared_from_this(), read_resource_gloabal_name);
         if(last_rw_by_node_id == RenderGraph::NO_ID && m_present_count == 0u && current_resource_cfg->getAfterInitLayout() != VK_IMAGE_LAYOUT_PRESENT_SRC_KHR) {
             current_resource->changeLayout(primary_command_buffer, current_resource_cfg->getAfterInitLayout(), VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
             continue;

@@ -365,6 +365,12 @@ const std::shared_ptr<VulkanFramebuffer>& GraphicsRenderNode::getFB() const {
     return m_frame_buffer;
 }
 
+const VkAttachmentDescription& GraphicsRenderNode::GetWrittenAsInRenderPass(const std::string& attachment_name) const {
+    const std::shared_ptr<VulkanRenderPass>& render_pass = m_frame_buffer->getRenderpass();
+    const std::shared_ptr<RenderPassConfig>& render_pass_cfg = render_pass->getRenderPassConfig();
+    return render_pass_cfg->getAttachmentDescription(attachment_name);
+}
+
 std::shared_ptr<GraphicsRenderNodeConfig>& GraphicsRenderNode::getGraphicsRenderNodeConfig() {
     return m_node_config;
 }
@@ -377,8 +383,15 @@ void GraphicsRenderNode::TransitionResourcesToProperState(VkCommandBuffer primar
         RenderResource::Type att_slot_res_type = att_slot.resource->getType();
         if(att_slot_res_type == RenderResource::Type::BUFFER) continue;
 
-        bool resource_only_init = render_graph->isWrittenInGraph(gloabal_name);
-        if(resource_only_init) {
+        bool resource_is_written_in_graph = render_graph->isWrittenInGraph(gloabal_name);
+        bool resource_is_read_in_graph = render_graph->isReadInGraph(gloabal_name);
+        bool one_state_writen = render_graph->isWrittenInSameState(gloabal_name);
+        size_t my_pos = render_graph->getTopologicalIdentity(shared_from_this());
+        size_t last_written_by_node_id = render_graph->getLastWrittenIdentity(gloabal_name);
+        size_t first_written_by_node_id = render_graph->getFirstWrittenIdentity(gloabal_name);
+        bool need_to_init = my_pos == last_written_by_node_id;
+        
+        if(need_to_init) {
             std::shared_ptr<VulkanImageBuffer> attached_write_resource = getAttachedImageResource(att_slot.attached_as);
             VkImageLayout current_image_layout = attached_write_resource->getImageConfig()->getAfterInitLayout();
             

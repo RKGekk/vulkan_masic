@@ -46,6 +46,7 @@ public:
     const std::shared_ptr<VulkanPipeline>& getPipeline();
     VkFramebuffer getVkFramebuffer() const;
     const std::shared_ptr<VulkanFramebuffer>& getFB() const;
+    const VkAttachmentDescription& GetWrittenAsInRenderPass(const std::string& attachment_name) const;
 
     std::shared_ptr<GraphicsRenderNodeConfig>& getGraphicsRenderNodeConfig();
 

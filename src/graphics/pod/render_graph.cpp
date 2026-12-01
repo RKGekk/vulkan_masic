@@ -3,6 +3,8 @@
 #include "../api/vulkan_device.h"
 #include "../api/vulkan_pipeline.h"
 #include "../api/vulkan_render_pass.h"
+#include "../pod/render_pass_config.h"
+#include "../api/vulkan_framebuffer.h"
 #include "../api/vulkan_resources_manager.h"
 #include "../api/vulkan_swapchain.h"
 #include "render_node.h"
@@ -15,7 +17,10 @@
 
 #include <pugixml.hpp>
 
+#include <algorithm>
 #include <filesystem>
+
+const RenderGraph::RenderNodePtr RenderGraph::NO_RENDER_NODE = nullptr;
 
 bool RenderGraph::init(std::shared_ptr<VulkanDevice> device, const std::shared_ptr<WindowSurface>& window, uint32_t image_index) {
     using namespace std::literals;
@@ -220,7 +225,7 @@ void RenderGraph::topological_sort() {
     }
 
     std::reverse(m_topologically_sorted_nodes.begin(), m_topologically_sorted_nodes.end());
-    for(size_t i = 0; i < m_topologically_sorted_nodes.size(); ++i) {
+    for(size_t i = 0u; i < m_topologically_sorted_nodes.size(); ++i) {
         const RenderNodePtr& render_node = m_topologically_sorted_nodes.at(i);
         m_render_node_sort_idx[render_node] = i;
     }
@@ -262,6 +267,35 @@ void RenderGraph::build_dependency_levels() {
 
     for (const auto&[node_ptr, level] : node_dist_to_start) {
         m_dependency_levels[level]->addNode(node_ptr);
+        m_render_node_dependency_level[node_ptr] = level;
+    }
+    if(m_topologically_sorted_nodes.size() <= 1u) return;
+
+    RenderNodeList new_topologically_sorted_nodes;
+    new_topologically_sorted_nodes.reserve(m_topologically_sorted_nodes.size());
+    for(const std::shared_ptr<DependencyLevel>& dependency_level : m_dependency_levels) {
+        for (const auto&[rp_order, fb_set] : dependency_level->getOrderToFBmap()) {
+            for(const std::shared_ptr<VulkanFramebuffer>& fb : fb_set) {
+                for(const auto& pipeline : dependency_level->getFBtoPipelineMap().at(fb)) {
+                    for(const std::shared_ptr<GraphicsRenderNode>& graphics_node : dependency_level->getPipelineToNodeMap().at(pipeline)) {
+                        new_topologically_sorted_nodes.push_back(graphics_node);
+                    }
+                }
+            }
+        }
+        for (const auto& compute_node : dependency_level->getComputeNodes()) {
+            new_topologically_sorted_nodes.push_back(compute_node);
+        }
+        for(const std::shared_ptr<PresentRenderNode>& present_node : dependency_level->getPresentNodes()) {
+            new_topologically_sorted_nodes.push_back(present_node);
+        }
+    }
+
+    std::reverse(new_topologically_sorted_nodes.begin(), new_topologically_sorted_nodes.end());
+    std::swap(m_topologically_sorted_nodes, new_topologically_sorted_nodes);
+    for(size_t i = 0; i < m_topologically_sorted_nodes.size(); ++i) {
+        const RenderNodePtr& render_node = m_topologically_sorted_nodes.at(i);
+        m_render_node_sort_idx[render_node] = i;
     }
 
     // for (int level = 0; level < (dependency_level_count + 1); ++level) {
@@ -289,17 +323,21 @@ const std::vector<std::shared_ptr<DependencyLevel>>& RenderGraph::getDependencyL
     return m_dependency_levels;
 }
 
-RenderGraph::RenderNodePtr RenderGraph::getLastWritten(const RenderNodePtr& render_node, const std::string& gloabal_resuorce_name) const {
-    size_t current_idx = getLastWrittenIdentity(render_node, gloabal_resuorce_name);
+const RenderGraph::RenderNodePtr& RenderGraph::getMostRecentWritten(const RenderNodePtr& render_node, const std::string& gloabal_resuorce_name) const {
+    size_t current_idx = getMostRecentWrittenIdentity(render_node, gloabal_resuorce_name);
     if(current_idx == NO_ID) {
-        return nullptr;
+        return NO_RENDER_NODE;
     }
     else {
         return m_topologically_sorted_nodes.at(current_idx);
     }
 }
 
-size_t RenderGraph::getLastWrittenIdentity(const RenderNodePtr& render_node, const std::string& global_resource_name) const {
+RenderGraph::RenderNodePtr RenderGraph::getAnyWritten(const std::string& global_resource_name) const {
+    return *m_written_map.at(global_resource_name).begin();
+}
+
+size_t RenderGraph::getMostRecentWrittenIdentity(const RenderNodePtr& render_node, const std::string& global_resource_name) const {
     int most_recent_idx = NO_ID;
     if(!m_written_map.contains(global_resource_name)) return most_recent_idx;
 
@@ -319,16 +357,75 @@ size_t RenderGraph::getLastWrittenIdentity(const RenderNodePtr& render_node, con
     return most_recent_idx;
 }
 
+size_t RenderGraph::getLastWrittenIdentity(const std::string& global_resource_name) const {
+    int last_idx = NO_ID;
+    if(!m_written_map.contains(global_resource_name)) return last_idx;
+
+    last_idx = static_cast<int>(m_topologically_sorted_nodes.size()) - 1;
+    int max_distance = 0;
+    for(const std::shared_ptr<RenderNode>& write_node : m_written_map.at(global_resource_name)) {
+        if(write_node->getExecutionBypass()) continue;
+
+        int write_node_idx = m_render_node_sort_idx.at(write_node);
+        int current_distance = last_idx - write_node_idx;
+        if(max_distance < current_distance) {
+            max_distance = current_distance;
+            last_idx = write_node_idx;
+        }
+    }
+
+    return last_idx;
+}
+
+size_t RenderGraph::getFirstWrittenIdentity(const std::string& global_resource_name) const {
+    int first_idx = NO_ID;
+    if(!m_written_map.contains(global_resource_name)) return first_idx;
+
+    first_idx = 0;
+    int max_distance = static_cast<int>(m_topologically_sorted_nodes.size()) - 1;
+    for(const std::shared_ptr<RenderNode>& write_node : m_written_map.at(global_resource_name)) {
+        if(write_node->getExecutionBypass()) continue;
+
+        int write_node_idx = m_render_node_sort_idx.at(write_node);
+        int current_distance = first_idx - write_node_idx;;
+        if(max_distance > current_distance) {
+            max_distance = current_distance;
+            first_idx = write_node_idx;
+        }
+    }
+
+    return first_idx;
+}
+
 bool RenderGraph::isWrittenInGraph(const std::string& global_resource_name) const {
     return m_written_map.contains(global_resource_name);
+}
+
+bool RenderGraph::isWrittenInSameState(const std::string& global_resource_name) const {
+    const std::shared_ptr<RenderNode>& any_render_node = getAnyWritten(global_resource_name);
+    const std::string& any_local_name = any_render_node->getAttachedAsName(global_resource_name);
+    std::shared_ptr<GraphicsRenderNode> any_graphics_node = std::dynamic_pointer_cast<GraphicsRenderNode>(any_render_node);
+    VkAttachmentDescription any_att_desc = any_graphics_node->GetWrittenAsInRenderPass(any_local_name);
+
+    int render_node_ct = 0;
+    for(const std::shared_ptr<RenderNode>& render_node : m_written_map.at(global_resource_name)) {
+        const std::string& local_name = render_node->getAttachedAsName(global_resource_name);
+
+        std::shared_ptr<GraphicsRenderNode> graphics_node = std::dynamic_pointer_cast<GraphicsRenderNode>(render_node);
+        const VkAttachmentDescription& att_desc = graphics_node->GetWrittenAsInRenderPass(local_name);
+        if(att_desc.finalLayout != any_att_desc.initialLayout) return false;
+        any_att_desc = att_desc;
+        ++render_node_ct;
+    }
+    return true;
 }
 
 const RenderGraph::RenderNodeSet& RenderGraph::getWrittenBy(const std::string& global_resource_name) const {
     return m_written_map.at(global_resource_name);
 }
 
-RenderGraph::RenderNodePtr RenderGraph::getLastRead(const RenderNodePtr& render_node, const std::string& global_resource_name) const {
-    size_t current_idx = getLastReadIdentity(render_node, global_resource_name);
+RenderGraph::RenderNodePtr RenderGraph::getMostRecentRead(const RenderNodePtr& render_node, const std::string& global_resource_name) const {
+    size_t current_idx = getMostRecentReadIdentity(render_node, global_resource_name);
     if(current_idx == NO_ID) {
         return nullptr;
     }
@@ -337,7 +434,7 @@ RenderGraph::RenderNodePtr RenderGraph::getLastRead(const RenderNodePtr& render_
     }
 }
 
-size_t RenderGraph::getLastReadIdentity(const RenderNodePtr& render_node, const std::string& global_resource_name) const {
+size_t RenderGraph::getMostRecentReadIdentity(const RenderNodePtr& render_node, const std::string& global_resource_name) const {
     int most_recent_idx = NO_ID;
     if(!m_read_map.contains(global_resource_name)) return most_recent_idx;
 
@@ -369,9 +466,9 @@ size_t RenderGraph::getTopologicalIdentity(const RenderNodePtr& render_node) con
     return m_render_node_sort_idx.at(render_node);
 }
 
-size_t RenderGraph::getLastRWIdentity(const RenderNodePtr& render_node, const std::string& global_resource_name) const {
-    size_t last_written_by_node_id = getLastWrittenIdentity(render_node, global_resource_name);
-    size_t last_read_by_node_id = getLastReadIdentity(render_node, global_resource_name);
+size_t RenderGraph::getMostRecentRWIdentity(const RenderNodePtr& render_node, const std::string& global_resource_name) const {
+    size_t last_written_by_node_id = getMostRecentWrittenIdentity(render_node, global_resource_name);
+    size_t last_read_by_node_id = getMostRecentReadIdentity(render_node, global_resource_name);
     if(last_written_by_node_id < last_read_by_node_id) {    
         return last_written_by_node_id;
     }
