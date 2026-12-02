@@ -98,7 +98,7 @@ public:
     std::shared_ptr<VulkanBuffer> getWrittenAttachedBufferResource(const LocalName& name) const;
     std::shared_ptr<VulkanBuffer> getReadAttachedBufferResource(const LocalName& name) const;
 
-    virtual void TransitionResourcesToProperState(VkCommandBuffer primary_command_buffer) = 0;
+    virtual void TransitionResourcesToProperState(VkCommandBuffer transition_command_buffer) = 0;
 
     void setExecutionBypass(bool bypass);
     bool getExecutionBypass() const;

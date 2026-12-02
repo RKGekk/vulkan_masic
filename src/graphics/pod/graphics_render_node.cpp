@@ -293,7 +293,7 @@ void GraphicsRenderNode::initFramebuffer() {
         return getWrittenAttachmentMap().at(local_name).resource;
     };
     const std::shared_ptr<VulkanRenderPass>& render_pass_ptr = m_pipeline->getRenderPass();
-    std::string fb_name = m_node_config->getFramebufferConfig()->getName() + "_"s + render_pass_ptr->getRenderPassConfig()->getName();
+    std::string fb_name = m_node_config->getFramebufferConfig()->getName() + "_"s + render_pass_ptr->getRenderPassConfig()->getName() + "_"s + std::to_string(m_frame_index);
     m_frame_buffer = Application::GetRenderer().getResourcesManager()->create_frame_buffer(map_fn, render_pass_ptr, fb_name, m_node_config->getFramebufferConfig()->getName());
     //m_frame_buffer->init(m_device, m_node_config->getFramebufferConfig(), render_pass_ptr, map_fn);
 }
@@ -375,7 +375,7 @@ std::shared_ptr<GraphicsRenderNodeConfig>& GraphicsRenderNode::getGraphicsRender
     return m_node_config;
 }
 
-void GraphicsRenderNode::TransitionResourcesToProperState(VkCommandBuffer primary_command_buffer) {
+void GraphicsRenderNode::TransitionResourcesToProperState(VkCommandBuffer transition_command_buffer) {
     std::shared_ptr<RenderGraph> render_graph = m_render_graph.lock();
     const std::shared_ptr<VulkanRenderPass>& render_pass_ptr = m_pipeline->getRenderPass();
     size_t my_pos = render_graph->getTopologicalIdentity(shared_from_this());
@@ -398,7 +398,7 @@ void GraphicsRenderNode::TransitionResourcesToProperState(VkCommandBuffer primar
             const VkAttachmentDescription& attach_desc = m_pipeline->getRenderPass()->getRenderPassConfig()->getAttachmentDescription(att_slot.attached_as);
             VkImageLayout write_image_layout = attach_desc.initialLayout;
             if(current_image_layout != write_image_layout) {
-                attached_write_resource->changeLayout(primary_command_buffer, current_image_layout, write_image_layout);
+                attached_write_resource->changeLayout(transition_command_buffer, current_image_layout, write_image_layout);
                 //attached_write_resource->getImageConfig()->setAfterInitLayout(write_image_layout);
             }
             continue;

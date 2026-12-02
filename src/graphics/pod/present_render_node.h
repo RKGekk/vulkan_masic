@@ -25,7 +25,7 @@ public:
     virtual RenderNodeType getRenderNodeType() const override;
     virtual void finishRenderNode() override;
 
-    virtual void TransitionResourcesToProperState(VkCommandBuffer primary_command_buffer) override;
+    virtual void TransitionResourcesToProperState(VkCommandBuffer transition_command_buffer) override;
 
     void addWaitSemaphore(VkSemaphore present_wait_for_semaphore);
     void clearWaitSemaphores();

@@ -305,6 +305,7 @@ void VulkanRenderer::recordCommandBuffer(unsigned image_index) {
         for (const auto&[rp_order, fb_set] : order_to_fb_map) {
             for(const std::shared_ptr<VulkanFramebuffer>& fb : fb_set) {
                 const std::shared_ptr<CompositeCommandBatch> cmd_batch = dependency_lvl->getFBtoCmdBufferMap().at(fb);
+                per_frame_data->submission_buffers.push_back(cmd_batch->getTransitionCommandBuffer()->getCommandBufer());
                 per_frame_data->submission_buffers.push_back(cmd_batch->getPrimaryCommandBuffer()->getCommandBufer());
             }
         }
@@ -325,10 +326,10 @@ void VulkanRenderer::drawFrame(unsigned image_index) {
     wait_info->signal_fence = per_frame->cmd_submit_finish_fence->getFence();
     wait_info->signal_semaphores.push_back(per_frame->cmd_submit_finish_signal_sem->getSemaphore());
 
-    m_command_manager->submitCommandBuffer(m_per_frame[image_index]->submission_buffers, PoolTypeEnum::GRAPICS, wait_info);
+    m_command_manager->submitCommandBuffer(per_frame->submission_buffers, PoolTypeEnum::GRAPICS, wait_info);
     per_frame->cmd_submit_finish_fence->setOccupiedState();
 
-    m_per_frame[image_index]->present_render_node->present();
+    per_frame->present_render_node->present();
     //renderer.getSemaphoreManager()->returnSemaphore(swapchain_available_sem);
     //swapchain_available_sem = renderer.getSemaphoreManager()->getSemaphore("swapchain_available_sem");
 }

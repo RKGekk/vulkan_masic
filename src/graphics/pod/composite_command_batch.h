@@ -23,6 +23,7 @@ public:
     bool init(std::shared_ptr<VulkanFramebuffer> fb, size_t frame_id, size_t thread_id, size_t command_buffer_count, std::string name);
     void destroy();
 
+    const std::shared_ptr<CommandBatch>& getTransitionCommandBuffer() const;
     const std::shared_ptr<CommandBatch>& getPrimaryCommandBuffer() const;
     const std::shared_ptr<CommandBatch>& getSecondaryCommandBuffer() const;
 
@@ -40,6 +41,7 @@ private:
     std::string m_name;
     bool m_recorded_primary;
     std::vector<bool> m_recorded_secondary;
+    std::shared_ptr<CommandBatch> m_transition_command_buffer;
     std::shared_ptr<CommandBatch> m_primary_command_buffer;
     std::shared_ptr<CommandBatch> m_secondary_command_buffer;
     std::shared_ptr<VulkanFramebuffer> m_frame_buffer;

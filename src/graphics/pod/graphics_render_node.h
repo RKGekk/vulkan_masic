@@ -50,7 +50,7 @@ public:
 
     std::shared_ptr<GraphicsRenderNodeConfig>& getGraphicsRenderNodeConfig();
 
-    virtual void TransitionResourcesToProperState(VkCommandBuffer primary_command_buffer) override;
+    virtual void TransitionResourcesToProperState(VkCommandBuffer transition_command_buffer) override;
 
 private:
     std::shared_ptr<VulkanPipeline> m_pipeline;

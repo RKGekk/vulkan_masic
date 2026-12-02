@@ -16,6 +16,7 @@ bool CompositeCommandBatch::init(std::shared_ptr<VulkanFramebuffer> fb, size_t f
 
     m_name = std::move(name);
     m_frame_buffer = std::move(fb);
+    m_transition_command_buffer = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::GRAPICS, VK_COMMAND_BUFFER_LEVEL_PRIMARY, frame_id, thread_id, 1u, 0u, m_name + "_transition"s);
     m_primary_command_buffer = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::GRAPICS, VK_COMMAND_BUFFER_LEVEL_PRIMARY, frame_id, thread_id, 1u, 0u, m_name + "_primary"s);
     m_secondary_command_buffer = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::GRAPICS, VK_COMMAND_BUFFER_LEVEL_SECONDARY, frame_id, thread_id, command_buffer_count, VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT, m_name + "_secondary"s);
 
@@ -43,7 +44,15 @@ void CompositeCommandBatch::beginPrimaryCommandBuffer(const ResourcesStateTransi
 
     m_primary_command_buffer->beginCommandBuffer(&primary_begin_info);
 
-    transition_fn(m_primary_command_buffer->getCommandBufer());
+    VkCommandBufferBeginInfo transfer_begin_info = {};
+    transfer_begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    transfer_begin_info.pNext = nullptr;
+    transfer_begin_info.flags = 0u;
+    transfer_begin_info.pInheritanceInfo = NULL;
+
+    m_transition_command_buffer->beginCommandBuffer(&transfer_begin_info);
+
+    transition_fn(m_transition_command_buffer->getCommandBufer());
     
     VkRenderPassBeginInfo renderpass_info{};
     renderpass_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
@@ -82,6 +91,8 @@ void CompositeCommandBatch::beginSecondaryCommandBuffer(const std::string& subpa
 }
 
 void CompositeCommandBatch::endPrimaryCommandBuffer() {
+    m_transition_command_buffer->endCommandBuffer();
+
     vkCmdExecuteCommands(m_primary_command_buffer->getCommandBufer(), m_secondary_command_buffer->getCommandBuferCount(), m_secondary_command_buffer->getCommandBuferPtr());
     vkCmdEndRenderPass(m_primary_command_buffer->getCommandBufer());
     m_primary_command_buffer->endCommandBuffer();
@@ -105,6 +116,7 @@ void CompositeCommandBatch::endSecondaryCommandBuffer(size_t index) {
 
 void CompositeCommandBatch::resetCommandBuffer(VkCommandBufferLevel lvl, size_t index) {
     if(lvl == VK_COMMAND_BUFFER_LEVEL_PRIMARY) {
+        m_transition_command_buffer->reset();
         if(m_command_manager->getPrimaryCmdPoolFlags() & VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT) {
             m_primary_command_buffer->reset();
         }
@@ -139,6 +151,10 @@ bool CompositeCommandBatch::isRecorded(VkCommandBufferLevel lvl, size_t index) c
             return m_recorded_secondary.at(index);
         }
     }
+}
+
+const std::shared_ptr<CommandBatch>& CompositeCommandBatch::getTransitionCommandBuffer() const {
+    return m_transition_command_buffer;
 }
 
 const std::shared_ptr<CommandBatch>& CompositeCommandBatch::getPrimaryCommandBuffer() const {

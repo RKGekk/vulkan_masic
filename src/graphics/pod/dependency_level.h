@@ -18,6 +18,7 @@ class PresentRenderNode;
 class VulkanFramebuffer;
 class VulkanPipeline;
 class CompositeCommandBatch;
+class CommandBatch;
 
 class DependencyLevel {
 public:
@@ -41,8 +42,8 @@ public:
 
     int getLevel() const;
     void addNode(std::shared_ptr<RenderNode> node);
-    void TransitionResourcesToProperState(VkCommandBuffer primary_command_buffer) const;
-    void TransitionResourcesToProperState(VkCommandBuffer primary_command_buffer, const std::shared_ptr<VulkanFramebuffer>& fb) const;
+    void TransitionResourcesToProperState(VkCommandBuffer transition_command_buffer) const;
+    void TransitionResourcesToProperState(VkCommandBuffer transition_command_buffer, const std::shared_ptr<VulkanFramebuffer>& fb) const;
 
     void recordCommandBuffer();
 
@@ -63,4 +64,5 @@ private:
     uint32_t m_image_index;
 
     std::unordered_map<std::shared_ptr<VulkanFramebuffer>, std::shared_ptr<CompositeCommandBatch>> m_fb_to_command_buffer_map;
+    std::unordered_map<std::shared_ptr<VulkanFramebuffer>, std::shared_ptr<CommandBatch>> m_transition_commands;
 };

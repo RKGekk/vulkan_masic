@@ -90,15 +90,15 @@ void DependencyLevel::addNode(std::shared_ptr<RenderNode> node) {
     }
 }
 
-void DependencyLevel::TransitionResourcesToProperState(VkCommandBuffer primary_command_buffer) const {
+void DependencyLevel::TransitionResourcesToProperState(VkCommandBuffer transition_command_buffer) const {
     for(const std::shared_ptr<RenderNode>& render_node : m_nodes) {
-        render_node->TransitionResourcesToProperState(primary_command_buffer);
+        render_node->TransitionResourcesToProperState(transition_command_buffer);
     }
 }
 
-void DependencyLevel::TransitionResourcesToProperState(VkCommandBuffer primary_command_buffer, const std::shared_ptr<VulkanFramebuffer>& fb) const {
+void DependencyLevel::TransitionResourcesToProperState(VkCommandBuffer transition_command_buffer, const std::shared_ptr<VulkanFramebuffer>& fb) const {
     for(const std::shared_ptr<RenderNode>& render_node : m_fb_to_node_map.at(fb)) {
-        render_node->TransitionResourcesToProperState(primary_command_buffer);
+        render_node->TransitionResourcesToProperState(transition_command_buffer);
     }
 }
 
@@ -140,8 +140,8 @@ void DependencyLevel::recordCommandBuffer() {
             bool is_dirty_write = isDirtyWrite(fb);
             cmd_batch->beginPrimaryCommandBuffer(
                 [this, &fbuff = fb]
-                (VkCommandBuffer primary_command_buffer){
-                    TransitionResourcesToProperState(primary_command_buffer, fbuff);
+                (VkCommandBuffer transition_command_buffer){
+                    TransitionResourcesToProperState(transition_command_buffer, fbuff);
                 }
             );
             cmd_batch->endPrimaryCommandBuffer();
