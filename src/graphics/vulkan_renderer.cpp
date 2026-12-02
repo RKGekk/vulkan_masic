@@ -378,6 +378,11 @@ bool try_once() {
 std::pair<bool, uint32_t> VulkanRenderer::acquire_next_image() {
     bool first_frame = try_once();
 
+    if(!first_frame) {
+        m_prev_frame.push_back(m_frame);
+    }
+    //m_prev_frame.push_back(m_frame);
+
     uint32_t min_image_count = m_swapchain->getSwapchainParams().minImageCount;
     if(m_prev_frame.size() >= min_image_count) {
         m_per_frame[m_prev_frame.front()]->swapchain_available_fen->wait();
@@ -387,10 +392,6 @@ std::pair<bool, uint32_t> VulkanRenderer::acquire_next_image() {
         m_prev_frame.erase(m_prev_frame.begin());
     }
     
-    if(!first_frame) {
-        m_prev_frame.push_back(m_frame);
-    }
-
     std::shared_ptr<VulkanSemaphore> swapchain_available_sem = std::move(m_spare_swapchain_available_sem.back());
     m_spare_swapchain_available_sem.pop_back();
 
