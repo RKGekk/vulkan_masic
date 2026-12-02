@@ -90,11 +90,11 @@ bool VulkanRenderer::init(std::shared_ptr<VulkanDevice> device, std::shared_ptr<
 
         //per_frame->swapchain_available_sem = m_semaphore_manager->getSemaphore("swapchain_"s + std::to_string(i) + "_available_sem");
         std::shared_ptr<VulkanSemaphore> spare_swapchain_available_sem = m_semaphore_manager->getSemaphore("swapchain_"s + std::to_string(i) + "_available_spare_sem");
-        m_spare_swapchain_available_sem.push_back(spare_swapchain_available_sem);
+        m_spare_swapchain_available_sem.push_back(std::move(spare_swapchain_available_sem));
 
         //per_frame->swapchain_available_fen = m_fence_manager->getFence("swapchain_"s + std::to_string(i) + "_available_fen"s);
         std::shared_ptr<VulkanFence> spare_swapchain_available_fen = m_fence_manager->getFence("swapchain_"s + std::to_string(i) + "_available_spare_fen"s);
-        m_spare_swapchain_available_fen.push_back(spare_swapchain_available_fen);
+        m_spare_swapchain_available_fen.push_back(std::move(spare_swapchain_available_fen));
 
         per_frame->transfer_complete_sem = m_semaphore_manager->getSemaphore("transfer_"s + std::to_string(i) + "_complete_sem");
         per_frame->transfer_complete_fen = m_fence_manager->getFence("transfer_"s + std::to_string(i) + "_complete_sem"s);
@@ -319,10 +319,12 @@ void VulkanRenderer::drawFrame(unsigned image_index) {
     std::shared_ptr<PerFrame>& per_frame = m_per_frame[image_index];
     
     std::shared_ptr<VulkanCommandManager::BatchWaitInfo> wait_info = std::make_shared<VulkanCommandManager::BatchWaitInfo>();
+    wait_info->wait_for_semaphores.push_back(per_frame->swapchain_available_sem->getSemaphore());
+    wait_info->wait_for_stages.push_back(VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
     if(per_frame->cmd_submit_wait_sem.size()) {
         wait_info->wait_for_semaphores.insert(wait_info->wait_for_semaphores.end(), per_frame->cmd_submit_wait_sem.begin(), per_frame->cmd_submit_wait_sem.end());
     }
-    wait_info->wait_for_stages.insert(wait_info->wait_for_stages.cend(), wait_info->wait_for_semaphores.size(), VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+    wait_info->wait_for_stages.insert(wait_info->wait_for_stages.cend(), per_frame->cmd_submit_wait_sem.size(), VK_PIPELINE_STAGE_VERTEX_INPUT_BIT);
     wait_info->signal_fence = per_frame->cmd_submit_finish_fence->getFence();
     wait_info->signal_semaphores.push_back(per_frame->cmd_submit_finish_signal_sem->getSemaphore());
 
@@ -344,7 +346,7 @@ void VulkanRenderer::update_frame(uint32_t image_index) {
     per_frame->cmd_submit_wait_sem.push_back(per_frame->transfer_complete_sem->getSemaphore());
 
     std::shared_ptr<VulkanCommandManager::BatchWaitInfo> wait_info = std::make_shared<VulkanCommandManager::BatchWaitInfo>();
-    wait_info->wait_for_semaphores.push_back(per_frame->swapchain_available_sem->getSemaphore());
+    //wait_info->wait_for_semaphores.push_back(per_frame->swapchain_available_sem->getSemaphore());
     wait_info->signal_semaphores.push_back(per_frame->transfer_complete_sem->getSemaphore());
     wait_info->signal_fence = per_frame->transfer_complete_fen->getFence();
     wait_info->wait_for_stages.insert(wait_info->wait_for_stages.cend(), wait_info->wait_for_semaphores.size(), VK_PIPELINE_STAGE_TRANSFER_BIT);
