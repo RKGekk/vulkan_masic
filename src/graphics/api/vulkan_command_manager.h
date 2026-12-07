@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <stdint.h>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -18,6 +19,9 @@
 
 class VulkanDevice;
 class VulkanCommandManager;
+class VulkanSemaphore;
+class VulkanFence;
+class BatchWaitInfo;
 
 class VulkanCommandManager {
 public:
@@ -26,13 +30,6 @@ public:
         std::vector<VkCommandPool> secondary_buffer_command_pools;
         std::vector<bool> primary_cmd_pool_clean;
         std::vector<bool> secondary_cmd_pool_clean;
-    };
-
-    struct BatchWaitInfo {
-        std::vector<VkSemaphore> wait_for_semaphores;
-        std::vector<VkPipelineStageFlags> wait_for_stages;
-        VkFence signal_fence;
-        std::vector<VkSemaphore> signal_semaphores;
     };
 
     bool init(std::shared_ptr<VulkanDevice> device, size_t max_frames, size_t number_of_threads);
@@ -54,7 +51,7 @@ public:
     void submitCommandBuffer(const std::vector<VkCommandBuffer>& submission_buffers, PoolTypeEnum pool_type = PoolTypeEnum::GRAPICS, std::shared_ptr<BatchWaitInfo> wait_info = nullptr, size_t index = CommandBatch::SELECT_ALL_BUFFERS, VkSubmitInfo* p_submit_info = nullptr);
     void wait(PoolTypeEnum pool_type);
 
-    static void transitionImageLayout(VkCommandBuffer command_buffer, VkImage image, VkFormat format, VkImageLayout old_layout, VkImageLayout new_layout, uint32_t mip_levels);
+    static void transitionImageLayout(VkCommandBuffer command_buffer, VkImage image, VkFormat format, VkImageLayout old_layout, VkImageLayout new_layout, uint32_t mip_levels, VkPipelineStageFlags source_stage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT);
     static void copyBufferToImage(VkCommandBuffer command_buffer, VkBuffer buffer, VkImage image, VkExtent3D extent, VkImageLayout image_layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     static void generateMipmaps(VkCommandBuffer command_buffer, VkImage image, VkFormat format, VkExtent2D extent, uint32_t mip_levels, VkImageLayout initial_layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VkImageLayout post_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     static void copyBuffer(VkCommandBuffer command_buffer, VkBuffer src_buffer, VkBuffer dst_buffer, VkDeviceSize size);

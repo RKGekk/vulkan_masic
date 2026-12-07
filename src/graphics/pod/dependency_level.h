@@ -39,10 +39,12 @@ public:
     const std::unordered_map<std::shared_ptr<VulkanFramebuffer>, std::unordered_set<std::shared_ptr<VulkanPipeline>>>& getFBtoPipelineMap() const;
     const std::unordered_map<std::shared_ptr<VulkanPipeline>, std::set<std::shared_ptr<GraphicsRenderNode>, NodeCompare>>& getPipelineToNodeMap() const;
     const std::unordered_map<std::shared_ptr<VulkanFramebuffer>, std::shared_ptr<CompositeCommandBatch>> getFBtoCmdBufferMap() const;
+    const std::shared_ptr<CommandBatch>& getFBTransitionCommands() const;
 
     int getLevel() const;
     void addNode(std::shared_ptr<RenderNode> node);
-    void TransitionResourcesToProperState(VkCommandBuffer transition_command_buffer) const;
+    //void TransitionResourcesToProperState();
+    void TransitionFBToProperState();
     void TransitionResourcesToProperState(VkCommandBuffer transition_command_buffer, const std::shared_ptr<VulkanFramebuffer>& fb) const;
 
     void recordCommandBuffer();
@@ -64,5 +66,5 @@ private:
     uint32_t m_image_index;
 
     std::unordered_map<std::shared_ptr<VulkanFramebuffer>, std::shared_ptr<CompositeCommandBatch>> m_fb_to_command_buffer_map;
-    std::unordered_map<std::shared_ptr<VulkanFramebuffer>, std::shared_ptr<CommandBatch>> m_transition_commands;
+    std::shared_ptr<CommandBatch> m_fb_transit_cmds;
 };

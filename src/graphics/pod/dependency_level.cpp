@@ -65,7 +65,11 @@ const std::unordered_map<std::shared_ptr<VulkanPipeline>, std::set<std::shared_p
 const std::unordered_map<std::shared_ptr<VulkanFramebuffer>, std::shared_ptr<CompositeCommandBatch>> DependencyLevel::getFBtoCmdBufferMap() const {
     return m_fb_to_command_buffer_map;
 }
-    
+
+const std::shared_ptr<CommandBatch>& DependencyLevel::getFBTransitionCommands() const {
+    return m_fb_transit_cmds;
+}
+
 int DependencyLevel::getLevel() const {
     return m_level;
 }
@@ -90,9 +94,21 @@ void DependencyLevel::addNode(std::shared_ptr<RenderNode> node) {
     }
 }
 
-void DependencyLevel::TransitionResourcesToProperState(VkCommandBuffer transition_command_buffer) const {
-    for(const std::shared_ptr<RenderNode>& render_node : m_nodes) {
-        render_node->TransitionResourcesToProperState(transition_command_buffer);
+// void DependencyLevel::TransitionResourcesToProperState() {
+//     for(const auto&[fb, cmd_batch] : m_fb_to_command_buffer_map) {
+//         for(const std::shared_ptr<RenderNode>& render_node : m_fb_to_node_map.at(fb)) {
+//             render_node->TransitionResourcesToProperState(cmd_batch->getPrimaryCommandBuffer()->getCommandBufer());
+//         }
+//     }
+
+//     for(const std::shared_ptr<PresentRenderNode>& present_render_node : m_present_nodes) {
+//         present_render_node->TransitionResourcesToProperState(m_fb_transit_cmds->getCommandBufer());
+//     }
+// }
+
+void DependencyLevel::TransitionFBToProperState() {
+    for(const std::shared_ptr<PresentRenderNode>& present_render_node : m_present_nodes) {
+        present_render_node->TransitionResourcesToProperState(m_fb_transit_cmds->getCommandBufer());
     }
 }
 

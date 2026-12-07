@@ -44,11 +44,16 @@ public:
     const std::vector<VkCommandBuffer>& getCommandBufers() const;
     const std::vector<std::shared_ptr<RenderResource>>& getResources() const;
     const std::shared_ptr<CommandBatchInfo>& getCommandBatchInfo() const;
+    //const std::shared_ptr<VulkanCommandManager::BatchWaitInfo>& getWaitInfo() const;
     const VkCommandBufferAllocateInfo& getAllocateInfo() const;
 
     void addCommandBufer(VkCommandBuffer command_buffer);
     void addCommandBufer(std::vector<VkCommandBuffer> command_buffers);
     void addResource(std::shared_ptr<RenderResource> resource);
+
+    // void addWaitForSemaphore(VkSemaphore semaphore, VkPipelineStageFlags stage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT);
+    // void setSignalFence(VkFence fence);
+    // void addSignalSemaphore(VkSemaphore semaphore);
 
     void beginCommandBuffer(VkCommandBufferBeginInfo* p_begin_info = nullptr, VkCommandBufferUsageFlags usage_flags = 0u, size_t index = SELECT_ALL_BUFFERS) const;
     void endCommandBuffer(size_t index = SELECT_ALL_BUFFERS) const;
@@ -65,6 +70,7 @@ private:
 
     std::string m_name;
     std::shared_ptr<CommandBatchInfo> m_batch_info;
+    //std::shared_ptr<VulkanCommandManager::BatchWaitInfo> m_wait_info;
     VkCommandBufferAllocateInfo m_allocate_info;
 
     std::vector<VkCommandBuffer> m_command_buffers;

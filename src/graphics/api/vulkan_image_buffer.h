@@ -43,7 +43,7 @@ public:
 
     std::shared_ptr<ImageBufferConfig>& getImageConfig();
 
-    void changeLayout(VkCommandBuffer command_buffer, VkImageLayout old_layout, VkImageLayout new_layout);
+    void changeLayout(VkCommandBuffer command_buffer, VkImageLayout old_layout, VkImageLayout new_layout, VkPipelineStageFlags source_stage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT);
 
     const ResourceName& getName() const override;
     Type getType() const override;

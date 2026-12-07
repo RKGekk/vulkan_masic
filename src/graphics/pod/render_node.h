@@ -30,6 +30,18 @@ public:
         RenderResource::ResourceName attached_as;
     };
 
+    struct DepLvlBatchWaitInfo {
+        std::vector<VkSemaphore> wait_for_semaphores;
+        std::vector<VkPipelineStageFlags> wait_for_stages;
+        VkFence signal_fence;
+        std::vector<VkSemaphore> signal_semaphores;
+    };
+
+    struct TransitionCommandData {
+        std::shared_ptr<CommandBatch> transition_command;
+        std::shared_ptr<DepLvlBatchWaitInfo> wait_info;
+    };
+
     enum class RenderNodeType {
         Graphics,
         Compute,

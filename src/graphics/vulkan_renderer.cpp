@@ -29,6 +29,7 @@
 #include "pod/image_buffer_config.h"
 #include "pod/render_pass_config.h"
 #include "pod/pipeline_config.h"
+#include "pod/batch_wait_info.h"
 #include "../scene/light_manager.h"
 
 #include <algorithm>
@@ -96,10 +97,11 @@ bool VulkanRenderer::init(std::shared_ptr<VulkanDevice> device, std::shared_ptr<
         std::shared_ptr<VulkanFence> spare_swapchain_available_fen = m_fence_manager->getFence("swapchain_"s + std::to_string(i) + "_available_spare_fen"s);
         m_spare_swapchain_available_fen.push_back(std::move(spare_swapchain_available_fen));
 
-        per_frame->transfer_complete_sem = m_semaphore_manager->getSemaphore("transfer_"s + std::to_string(i) + "_complete_sem");
-        per_frame->transfer_complete_fen = m_fence_manager->getFence("transfer_"s + std::to_string(i) + "_complete_sem"s);
-        per_frame->cmd_submit_finish_signal_sem = m_semaphore_manager->getSemaphore("submit_finish_"s + std::to_string(i) + "_signal_sem");
-        per_frame->cmd_submit_finish_fence = m_fence_manager->getFence("submit_finish_"s + std::to_string(i) + "_fen"s);
+        per_frame->transfer_submission_wait = std::make_shared<BatchWaitInfo>(i, "transfer");
+        per_frame->transfer_submission_wait->init();
+
+        per_frame->gfx_submission_wait_info = std::make_shared<BatchWaitInfo>(i, "submit_finish");
+        per_frame->gfx_submission_wait_info->init();
 
         per_frame->render_graph = std::make_shared<RenderGraph>();
         per_frame->render_graph->init(m_device, window, i);
@@ -200,12 +202,15 @@ std::shared_ptr<VulkanBuffer> VulkanRenderer::makeTransferCommand(std::string bu
 std::shared_ptr<VulkanBuffer> VulkanRenderer::makeTransferCommand(std::string buffer_name, std::string buffer_type, std::shared_ptr<CpuResource> cpu_resource, uint32_t frame_index) {
     using namespace std::literals;
     size_t import_cpy_cmd_frame = frame_index == LAST_AVAILABLE_FRAME ? getLastFrame() : frame_index;
+    const std::shared_ptr<PerFrame>& per_frame = m_per_frame[import_cpy_cmd_frame];
+
     std::string vtx_cpy_cmd_name = "cpy_cmd_"s + buffer_name + "_frame"s + std::to_string(import_cpy_cmd_frame);
 	std::shared_ptr<CommandBatch> copy_cmd = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::TRANSFER, VK_COMMAND_BUFFER_LEVEL_PRIMARY, import_cpy_cmd_frame, 0u, 1u, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, vtx_cpy_cmd_name);
     copy_cmd->beginCommandBuffer();
     std::shared_ptr<VulkanBuffer> data_buffer = m_resources_manager->create_buffer(buffer_name, buffer_type, std::move(cpu_resource), copy_cmd);
     copy_cmd->endCommandBuffer();
-    m_per_frame[import_cpy_cmd_frame]->wait_transfer_commands.push_back(copy_cmd);
+
+    per_frame->transfer_commands.push_back(copy_cmd);
 
     return data_buffer;
 }
@@ -213,12 +218,15 @@ std::shared_ptr<VulkanBuffer> VulkanRenderer::makeTransferCommand(std::string bu
 std::shared_ptr<VulkanImageBuffer> VulkanRenderer::makeTransferImgCommand(const std::string& path_to_file, uint32_t frame_index) {
     using namespace std::literals;
     size_t import_cpy_cmd_frame = frame_index == LAST_AVAILABLE_FRAME ? getLastFrame() : frame_index;
+    const std::shared_ptr<PerFrame>& per_frame = m_per_frame[import_cpy_cmd_frame];
+
     std::string texture_cpy_cmd_name = "image_cpy_cmd_"s + path_to_file + "_frame"s + std::to_string(import_cpy_cmd_frame);
 	std::shared_ptr<CommandBatch> copy_cmd = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::TRANSFER, VK_COMMAND_BUFFER_LEVEL_PRIMARY, import_cpy_cmd_frame, 0u, 1u, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, texture_cpy_cmd_name);
     copy_cmd->beginCommandBuffer();
 	std::shared_ptr<VulkanImageBuffer> image_buffer = m_resources_manager->create_image(path_to_file, copy_cmd);
     copy_cmd->endCommandBuffer();
-	m_per_frame[import_cpy_cmd_frame]->wait_transfer_commands.push_back(std::move(copy_cmd));
+
+	per_frame->transfer_commands.push_back(std::move(copy_cmd));
 
     return image_buffer;
 }
@@ -226,12 +234,15 @@ std::shared_ptr<VulkanImageBuffer> VulkanRenderer::makeTransferImgCommand(const 
 std::shared_ptr<VulkanImageBuffer> VulkanRenderer::makeTransferImgCommand(VkExtent2D extent, std::shared_ptr<CpuResource> cpu_resource, std::string image_name, std::string resource_type_name, uint32_t frame_index) {
     using namespace std::literals;
     size_t import_cpy_cmd_frame = frame_index == LAST_AVAILABLE_FRAME ? getLastFrame() : frame_index;
+    const std::shared_ptr<PerFrame>& per_frame = m_per_frame[import_cpy_cmd_frame];
+
     std::string texture_cpy_cmd_name = "image_cpy_cmd_"s + image_name + "_frame"s + std::to_string(import_cpy_cmd_frame);
 	std::shared_ptr<CommandBatch> copy_cmd = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::TRANSFER, VK_COMMAND_BUFFER_LEVEL_PRIMARY, import_cpy_cmd_frame, 0u, 1u, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, texture_cpy_cmd_name);
     copy_cmd->beginCommandBuffer();
 	std::shared_ptr<VulkanImageBuffer> image_buffer = m_resources_manager->create_image(std::move(cpu_resource), copy_cmd, extent, image_name, resource_type_name);
     copy_cmd->endCommandBuffer();
-    m_per_frame[import_cpy_cmd_frame]->wait_transfer_commands.push_back(std::move(copy_cmd));
+    
+    per_frame->transfer_commands.push_back(std::move(copy_cmd));
 
     return image_buffer;
 }
@@ -260,106 +271,87 @@ void VulkanRenderer::updateCommand(const std::shared_ptr<VulkanBuffer>& data_buf
 
 void VulkanRenderer::beginFrame(unsigned image_index) {
     const std::shared_ptr<PerFrame>& per_frame = m_per_frame[image_index];
+    const std::shared_ptr<BatchWaitInfo>& transfer_submission_wait = per_frame->transfer_submission_wait;
 
-    if(!per_frame->transfer_complete_fen->isFreeForUse()) {
-        per_frame->transfer_complete_fen->wait();
-        per_frame->transfer_complete_fen->reset();
-    }
-    for(const std::shared_ptr<CommandBatch>& transfer_cmd : per_frame->wait_transfer_commands) {
+    transfer_submission_wait->begin();
+    for(const std::shared_ptr<CommandBatch>& transfer_cmd : per_frame->transfer_commands) {
         for(const std::shared_ptr<RenderResource>& transfer_res : transfer_cmd->getResources()) {
             for(const auto& transfer_finish_fn : transfer_res->getTransferFinishFn()) {
                 transfer_finish_fn(transfer_res);
             }
         }
     }
-    per_frame->wait_transfer_commands.clear();
+    
+    per_frame->transfer_commands.clear();
     per_frame->copy_command->reset();
     per_frame->copy_command->beginCommandBuffer();
 
-    if(!per_frame->cmd_submit_finish_fence->isFreeForUse()) {
-        per_frame->cmd_submit_finish_fence->wait();
-        per_frame->cmd_submit_finish_fence->reset();
-    }
-    per_frame->cmd_submit_wait_sem.clear();
-    
+    const std::shared_ptr<BatchWaitInfo>& gfx_submission_wait = per_frame->gfx_submission_wait_info;
+    gfx_submission_wait->begin();
     per_frame->present_render_node->clearWaitSemaphores();
-    per_frame->present_render_node->addWaitSemaphore(per_frame->cmd_submit_finish_signal_sem->getSemaphore());
+    per_frame->present_render_node->addWaitSemaphore(gfx_submission_wait->getCompleteSignalSemaphore()->getSemaphore());
 }
 
-void VulkanRenderer::recordCommandBuffer(unsigned image_index) {
-    using namespace std::literals;
+// void VulkanRenderer::recordCommandBuffer(unsigned image_index) {
+//     using namespace std::literals;
 
-    const std::shared_ptr<PerFrame>& per_frame_data = m_per_frame[image_index];
-    per_frame_data->submission_buffers.clear();
-
-    const std::vector<std::shared_ptr<DependencyLevel>>& dependency_levels = m_per_frame[image_index]->render_graph->getDependencyLevels();
-    //for (auto rev_it = dependency_levels.crbegin(); rev_it != dependency_levels.crend(); ++rev_it) {
-    for (auto dl_it = dependency_levels.cbegin(); dl_it != dependency_levels.cend(); ++dl_it) {
-        const std::shared_ptr<DependencyLevel>& dependency_lvl = *dl_it;
-        dependency_lvl->recordCommandBuffer();
-        const std::map<size_t, std::unordered_set<std::shared_ptr<VulkanFramebuffer>>>& order_to_fb_map = dependency_lvl->getOrderToFBmap();
-        if(order_to_fb_map.empty() && dependency_lvl->getNodes().size() > 0u) {
-            dependency_lvl->TransitionResourcesToProperState(per_frame_data->copy_command->getCommandBufer());
-            continue;
-        }
-        for (const auto&[rp_order, fb_set] : order_to_fb_map) {
-            for(const std::shared_ptr<VulkanFramebuffer>& fb : fb_set) {
-                const std::shared_ptr<CompositeCommandBatch> cmd_batch = dependency_lvl->getFBtoCmdBufferMap().at(fb);
-                per_frame_data->submission_buffers.push_back(cmd_batch->getTransitionCommandBuffer()->getCommandBufer());
-                per_frame_data->submission_buffers.push_back(cmd_batch->getPrimaryCommandBuffer()->getCommandBufer());
-            }
-        }
-    }
-}
-
-void VulkanRenderer::drawFrame(unsigned image_index) {
-    recordCommandBuffer(image_index);
-    update_frame(image_index);
-
-    std::shared_ptr<PerFrame>& per_frame = m_per_frame[image_index];
+//     const std::shared_ptr<PerFrame>& per_frame_data = m_per_frame[image_index];
     
-    std::shared_ptr<VulkanCommandManager::BatchWaitInfo> wait_info = std::make_shared<VulkanCommandManager::BatchWaitInfo>();
-    wait_info->wait_for_semaphores.push_back(per_frame->swapchain_available_sem->getSemaphore());
-    wait_info->wait_for_stages.push_back(VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
-    if(per_frame->cmd_submit_wait_sem.size()) {
-        wait_info->wait_for_semaphores.insert(wait_info->wait_for_semaphores.end(), per_frame->cmd_submit_wait_sem.begin(), per_frame->cmd_submit_wait_sem.end());
-    }
-    wait_info->wait_for_stages.insert(wait_info->wait_for_stages.cend(), per_frame->cmd_submit_wait_sem.size(), VK_PIPELINE_STAGE_VERTEX_INPUT_BIT);
-    wait_info->signal_fence = per_frame->cmd_submit_finish_fence->getFence();
-    wait_info->signal_semaphores.push_back(per_frame->cmd_submit_finish_signal_sem->getSemaphore());
-
-    m_command_manager->submitCommandBuffer(per_frame->submission_buffers, PoolTypeEnum::GRAPICS, wait_info);
-    per_frame->cmd_submit_finish_fence->setOccupiedState();
-
-    per_frame->present_render_node->present();
-    //renderer.getSemaphoreManager()->returnSemaphore(swapchain_available_sem);
-    //swapchain_available_sem = renderer.getSemaphoreManager()->getSemaphore("swapchain_available_sem");
-}
-
-std::shared_ptr<PerFrame>& VulkanRenderer::getFrameData(uint32_t image_index) {
-    return m_per_frame[image_index];
-}
+// }
 
 void VulkanRenderer::update_frame(uint32_t image_index) {
     std::shared_ptr<PerFrame>& per_frame = m_per_frame[image_index];
 
-    per_frame->cmd_submit_wait_sem.push_back(per_frame->transfer_complete_sem->getSemaphore());
-
-    std::shared_ptr<VulkanCommandManager::BatchWaitInfo> wait_info = std::make_shared<VulkanCommandManager::BatchWaitInfo>();
-    //wait_info->wait_for_semaphores.push_back(per_frame->swapchain_available_sem->getSemaphore());
-    wait_info->signal_semaphores.push_back(per_frame->transfer_complete_sem->getSemaphore());
-    wait_info->signal_fence = per_frame->transfer_complete_fen->getFence();
-    wait_info->wait_for_stages.insert(wait_info->wait_for_stages.cend(), wait_info->wait_for_semaphores.size(), VK_PIPELINE_STAGE_TRANSFER_BIT);
+    std::shared_ptr<BatchWaitInfo>& transfer_submission_wait = per_frame->transfer_submission_wait;
     
     per_frame->copy_command->endCommandBuffer();
     per_frame->transfer_submission_buffers.clear();
     per_frame->transfer_submission_buffers.push_back(per_frame->copy_command->getCommandBufer());
-    for(const std::shared_ptr<CommandBatch>& transfer_batch : per_frame->wait_transfer_commands) {
+    for(const std::shared_ptr<CommandBatch>& transfer_batch : per_frame->transfer_commands) {
         per_frame->transfer_submission_buffers.push_back(transfer_batch->getCommandBufer());
     }
+    m_command_manager->submitCommandBuffer(per_frame->transfer_submission_buffers, PoolTypeEnum::TRANSFER, transfer_submission_wait);
+    transfer_submission_wait->getCompleteSignalFence()->setOccupiedState();
+}
 
-    m_command_manager->submitCommandBuffer(per_frame->transfer_submission_buffers, PoolTypeEnum::TRANSFER, wait_info);
-    per_frame->transfer_complete_fen->setOccupiedState();
+void VulkanRenderer::drawFrame(unsigned image_index) {
+    update_frame(image_index);
+
+    std::shared_ptr<PerFrame>& per_frame = m_per_frame[image_index];
+
+    const std::vector<std::shared_ptr<DependencyLevel>>& dependency_levels = m_per_frame[image_index]->render_graph->getDependencyLevels();
+    std::vector<VkCommandBuffer>& gfx_cmd_submission_buffers = per_frame->gfx_cmd_submission_buffers;
+    gfx_cmd_submission_buffers.clear();
+    for (auto dl_it = dependency_levels.cbegin(); dl_it != dependency_levels.cend(); ++dl_it) {
+        const std::shared_ptr<DependencyLevel>& dependency_lvl = *dl_it;
+
+        dependency_lvl->recordCommandBuffer();
+        dependency_lvl->TransitionFBToProperState();
+
+        for (const auto&[rp_order, fb_set] : dependency_lvl->getOrderToFBmap()) {
+            for(const std::shared_ptr<VulkanFramebuffer>& fb : fb_set) {
+                const std::shared_ptr<CompositeCommandBatch> cmd_batch = dependency_lvl->getFBtoCmdBufferMap().at(fb);
+                per_frame->gfx_cmd_submission_buffers.push_back(cmd_batch->getTransitionCommandBuffer()->getCommandBufer());
+                per_frame->gfx_cmd_submission_buffers.push_back(cmd_batch->getPrimaryCommandBuffer()->getCommandBufer());
+            }
+        }
+        gfx_cmd_submission_buffers.push_back(dependency_lvl->getFBTransitionCommands()->getCommandBufer());
+    }
+
+    std::shared_ptr<BatchWaitInfo>& transfer_submission_wait = per_frame->transfer_submission_wait;
+    std::shared_ptr<BatchWaitInfo>& gfx_submission_wait_info = per_frame->gfx_submission_wait_info;
+
+    gfx_submission_wait_info->addWaitSemaphore(per_frame->swapchain_available_sem, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+    gfx_submission_wait_info->addWaitSemaphore(transfer_submission_wait->getCompleteSignalSemaphore(), VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT);
+
+    m_command_manager->submitCommandBuffer(gfx_cmd_submission_buffers, PoolTypeEnum::GRAPICS, gfx_submission_wait_info);
+    gfx_submission_wait_info->getCompleteSignalFence()->setOccupiedState();
+
+    per_frame->present_render_node->present();
+}
+
+std::shared_ptr<PerFrame>& VulkanRenderer::getFrameData(uint32_t image_index) {
+    return m_per_frame[image_index];
 }
 
 void VulkanRenderer::addRenderNode(std::shared_ptr<RenderNode> render_node, unsigned image_index) {

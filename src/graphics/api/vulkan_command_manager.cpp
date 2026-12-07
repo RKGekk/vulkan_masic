@@ -1,6 +1,11 @@
 #include "vulkan_command_manager.h"
 #include "vulkan_device.h"
+#include "vulkan_semaphore.h"
+#include "vulkan_fence.h"
+#include "vulkan_fence_manager.h"
+#include "vulkan_semaphores_manager.h"
 #include "../pod/render_resource.h"
+#include "../pod/batch_wait_info.h"
 #include "../../application.h"
 #include "../vulkan_renderer.h"
 
@@ -135,7 +140,7 @@ std::shared_ptr<CommandBatch> VulkanCommandManager::allocCommandBufferPtr(PoolTy
 
 void VulkanCommandManager::submitCommandBuffer(std::shared_ptr<CommandBatch>& command_buffer, std::shared_ptr<BatchWaitInfo> wait_info, size_t index, VkSubmitInfo* p_submit_info) {
     if (p_submit_info) {
-        VkResult result = vkQueueSubmit(getQueue(command_buffer->getPoolType()), 1u, p_submit_info, wait_info->signal_fence);
+        VkResult result = vkQueueSubmit(getQueue(command_buffer->getPoolType()), 1u, p_submit_info, wait_info->getCompleteSignalFence()->getFence());
         if (result != VK_SUCCESS) {
             throw std::runtime_error("failed to submit draw command buffer!");
         }
@@ -148,11 +153,11 @@ void VulkanCommandManager::submitCommandBuffer(std::shared_ptr<CommandBatch>& co
     submit_info.commandBufferCount = static_cast<uint32_t>(command_buffer->getCommandBuferCount());
     submit_info.pCommandBuffers = command_buffer->getCommandBufers().data();
     if(wait_info) {
-        submit_info.waitSemaphoreCount = static_cast<uint32_t>(wait_info->wait_for_semaphores.size());
-        submit_info.pWaitSemaphores = wait_info->wait_for_semaphores.data();
-        submit_info.pWaitDstStageMask = wait_info->wait_for_stages.data();
-        submit_info.signalSemaphoreCount = static_cast<uint32_t>(wait_info->signal_semaphores.size());
-        submit_info.pSignalSemaphores = wait_info->signal_semaphores.data();
+        submit_info.waitSemaphoreCount = static_cast<uint32_t>(wait_info->getVkWaitSemaphores().size());
+        submit_info.pWaitSemaphores = wait_info->getVkWaitSemaphores().data();
+        submit_info.pWaitDstStageMask = wait_info->getVkWaitStages().data();
+        submit_info.signalSemaphoreCount = static_cast<uint32_t>(1u);
+        submit_info.pSignalSemaphores = wait_info->getCompleteSignalSemaphore()->getSemaphorePtr();
     }
     
     if(index != CommandBatch::SELECT_ALL_BUFFERS) {
@@ -160,7 +165,7 @@ void VulkanCommandManager::submitCommandBuffer(std::shared_ptr<CommandBatch>& co
         submit_info.pCommandBuffers = command_buffer->getCommandBuferPtr(index);
     }
 
-    VkResult result = vkQueueSubmit(getQueue(command_buffer->getPoolType()), 1u, &submit_info, wait_info->signal_fence);
+    VkResult result = vkQueueSubmit(getQueue(command_buffer->getPoolType()), 1u, &submit_info, wait_info->getCompleteSignalFence()->getFence());
     if (result != VK_SUCCESS) {
         throw std::runtime_error("failed to submit draw command buffer!");
     }
@@ -168,7 +173,7 @@ void VulkanCommandManager::submitCommandBuffer(std::shared_ptr<CommandBatch>& co
 
 void VulkanCommandManager::submitCommandBuffer(const std::vector<VkCommandBuffer>& submission_buffers, PoolTypeEnum pool_type, std::shared_ptr<BatchWaitInfo> wait_info, size_t index, VkSubmitInfo* p_submit_info) {
     if (p_submit_info) {
-        VkResult result = vkQueueSubmit(getQueue(pool_type), 1u, p_submit_info, wait_info->signal_fence);
+        VkResult result = vkQueueSubmit(getQueue(pool_type), 1u, p_submit_info, wait_info->getCompleteSignalFence()->getFence());
         if (result != VK_SUCCESS) {
             throw std::runtime_error("failed to submit draw command buffer!");
         }
@@ -181,11 +186,11 @@ void VulkanCommandManager::submitCommandBuffer(const std::vector<VkCommandBuffer
     submit_info.commandBufferCount = static_cast<uint32_t>(submission_buffers.size());
     submit_info.pCommandBuffers = submission_buffers.data();
     if(wait_info) {
-        submit_info.waitSemaphoreCount = static_cast<uint32_t>(wait_info->wait_for_semaphores.size());
-        submit_info.pWaitSemaphores = wait_info->wait_for_semaphores.data();
-        submit_info.pWaitDstStageMask = wait_info->wait_for_stages.data();
-        submit_info.signalSemaphoreCount = static_cast<uint32_t>(wait_info->signal_semaphores.size());
-        submit_info.pSignalSemaphores = wait_info->signal_semaphores.data();
+        submit_info.waitSemaphoreCount = static_cast<uint32_t>(wait_info->getVkWaitSemaphores().size());
+        submit_info.pWaitSemaphores = wait_info->getVkWaitSemaphores().data();
+        submit_info.pWaitDstStageMask = wait_info->getVkWaitStages().data();
+        submit_info.signalSemaphoreCount = static_cast<uint32_t>(1u);
+        submit_info.pSignalSemaphores = wait_info->getCompleteSignalSemaphore()->getSemaphorePtr();
     }
     
     if(index != CommandBatch::SELECT_ALL_BUFFERS) {
@@ -193,7 +198,7 @@ void VulkanCommandManager::submitCommandBuffer(const std::vector<VkCommandBuffer
         submit_info.pCommandBuffers = &submission_buffers.at(index);
     }
 
-    VkResult result = vkQueueSubmit(getQueue(pool_type), 1u, &submit_info, wait_info->signal_fence);
+    VkResult result = vkQueueSubmit(getQueue(pool_type), 1u, &submit_info, wait_info->getCompleteSignalFence()->getFence());
     if (result != VK_SUCCESS) {
         throw std::runtime_error("failed to submit draw command buffer!");
     }
@@ -203,8 +208,7 @@ void VulkanCommandManager::wait(PoolTypeEnum pool_type) {
     vkQueueWaitIdle(getQueue(pool_type));
 }
 
-void VulkanCommandManager::transitionImageLayout(VkCommandBuffer command_buffer, VkImage image, VkFormat format, VkImageLayout old_layout, VkImageLayout new_layout, uint32_t mip_levels) {
-    VkPipelineStageFlags source_stage;
+void VulkanCommandManager::transitionImageLayout(VkCommandBuffer command_buffer, VkImage image, VkFormat format, VkImageLayout old_layout, VkImageLayout new_layout, uint32_t mip_levels, VkPipelineStageFlags source_stage) {
     VkPipelineStageFlags destination_stage;
     
     VkImageMemoryBarrier barrier{};
@@ -221,7 +225,6 @@ void VulkanCommandManager::transitionImageLayout(VkCommandBuffer command_buffer,
     if(old_layout == VK_IMAGE_LAYOUT_UNDEFINED && new_layout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL) {
         barrier.srcAccessMask = 0u;
         barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-        source_stage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
         destination_stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
     }
     else if(old_layout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL && new_layout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
@@ -233,7 +236,6 @@ void VulkanCommandManager::transitionImageLayout(VkCommandBuffer command_buffer,
     else if (old_layout == VK_IMAGE_LAYOUT_UNDEFINED && new_layout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL) {
         barrier.srcAccessMask = 0u;
         barrier.dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-        source_stage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
         destination_stage = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
     }
     else if(old_layout == VK_IMAGE_LAYOUT_UNDEFINED && new_layout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR) {
@@ -245,7 +247,6 @@ void VulkanCommandManager::transitionImageLayout(VkCommandBuffer command_buffer,
     else if(old_layout == VK_IMAGE_LAYOUT_UNDEFINED && new_layout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL) {
         barrier.srcAccessMask = 0;
         barrier.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-        source_stage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
         destination_stage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
     }
     else {

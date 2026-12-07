@@ -221,14 +221,15 @@ std::shared_ptr<ImageBufferConfig>& VulkanImageBuffer::getImageConfig() {
     return m_image_config;
 }
 
-void VulkanImageBuffer::changeLayout(VkCommandBuffer command_buffer, VkImageLayout old_layout, VkImageLayout new_layout) {
+void VulkanImageBuffer::changeLayout(VkCommandBuffer command_buffer, VkImageLayout old_layout, VkImageLayout new_layout, VkPipelineStageFlags source_stage) {
     VulkanCommandManager::transitionImageLayout(
         command_buffer,
         m_image,
         m_image_config->getImageInfo().format,
         old_layout,
         new_layout,
-        m_image_config->getImageInfo().mipLevels
+        m_image_config->getImageInfo().mipLevels,
+        source_stage
     );
 }
 

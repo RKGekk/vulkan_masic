@@ -343,6 +343,8 @@ set(APP_SOURCES
     "${SRC_DIR}/graphics/api/vulkan_pipelines_manager.cpp"
     "${SRC_DIR}/graphics/pod/basic_vertex.h"
     "${SRC_DIR}/graphics/pod/basic_uniform.h"
+    "${SRC_DIR}/graphics/pod/batch_wait_info.h"
+    "${SRC_DIR}/graphics/pod/batch_wait_info.cpp"
     "${SRC_DIR}/graphics/pod/descriptor_set_layout.h"
     "${SRC_DIR}/graphics/pod/descriptor_set_layout.cpp"
     "${SRC_DIR}/graphics/pod/composite_command_batch.h"

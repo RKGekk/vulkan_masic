@@ -19,7 +19,10 @@ CommandBatch::CommandBatch(VkDevice device, std::string name) : m_device(device)
 bool CommandBatch::init(std::vector<VkCommandBuffer> command_buffers, std::shared_ptr<CommandBatchInfo> batch_info) {
     m_batch_info = std::move(batch_info);
     m_command_buffers = std::move(command_buffers);
-
+    // if(m_batch_info->command_level == VK_COMMAND_BUFFER_LEVEL_PRIMARY) {
+    //     m_wait_info = std::make_shared<VulkanCommandManager::BatchWaitInfo>();
+    //     m_wait_info->init(batch_info->frame_id, m_name);
+    // }
     return true;
 }
 
@@ -54,6 +57,11 @@ bool CommandBatch::init(size_t count, std::shared_ptr<CommandBatchInfo> batch_in
     }
 #endif
 
+    // if(m_batch_info->command_level == VK_COMMAND_BUFFER_LEVEL_PRIMARY) {
+    //     m_wait_info = std::make_shared<VulkanCommandManager::BatchWaitInfo>();
+    //     m_wait_info->init(batch_info->frame_id, m_name);
+    // }
+
     return true;
 }
 
@@ -83,6 +91,10 @@ const std::shared_ptr<CommandBatch::CommandBatchInfo>& CommandBatch::getCommandB
     return m_batch_info;
 }
 
+// const std::shared_ptr<CommandBatch::BatchWaitInfo>& CommandBatch::getWaitInfo() const {
+//     return m_wait_info;
+// }
+
 const VkCommandBufferAllocateInfo& CommandBatch::getAllocateInfo() const {
     return m_allocate_info;
 }
@@ -102,6 +114,19 @@ void CommandBatch::addCommandBufer(std::vector<VkCommandBuffer> command_buffers)
         std::make_move_iterator(command_buffers.end())
     );
 }
+
+// void CommandBatch::addWaitForSemaphore(VkSemaphore semaphore, VkPipelineStageFlags stage) {
+//     m_wait_info->wait_for_semaphores.push_back(semaphore);
+//     m_wait_info->wait_for_stages.push_back(stage);
+// }
+
+// void CommandBatch::setSignalFence(VkFence fence) {
+//     m_wait_info->signal_fence = fence;
+// }
+
+// void CommandBatch::addSignalSemaphore(VkSemaphore semaphore) {
+//     m_wait_info->signal_semaphores.push_back(semaphore);
+// }
 
 void CommandBatch::beginCommandBuffer(VkCommandBufferBeginInfo* p_begin_info, VkCommandBufferUsageFlags usage_flags, size_t index) const {
     m_cmd_mgr->setCommandPoolDirty(m_batch_info->command_level, m_batch_info->frame_id, m_batch_info->thread_id);

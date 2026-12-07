@@ -45,6 +45,7 @@ class VulkanRenderer;
 class PresentRenderNode;
 class CompositeCommandBatch;
 class VulkanBuffer;
+class BatchWaitInfo;
 
 struct PerFrame {
     using RenderNodeId = size_t;
@@ -59,16 +60,13 @@ struct PerFrame {
     std::shared_ptr<VulkanSemaphore> swapchain_available_sem;
     std::shared_ptr<VulkanFence> swapchain_available_fen;
     
-    std::shared_ptr<VulkanSemaphore> transfer_complete_sem;
-    std::shared_ptr<VulkanFence> transfer_complete_fen;
+    std::shared_ptr<BatchWaitInfo> transfer_submission_wait;
     std::vector<VkCommandBuffer> transfer_submission_buffers;
-    std::vector<std::shared_ptr<CommandBatch>> wait_transfer_commands;
+    std::vector<std::shared_ptr<CommandBatch>> transfer_commands;
     std::shared_ptr<CommandBatch> copy_command;
-    
-    std::vector<VkCommandBuffer> submission_buffers;
-    std::vector<VkSemaphore> cmd_submit_wait_sem;
-    std::shared_ptr<VulkanSemaphore> cmd_submit_finish_signal_sem;
-    std::shared_ptr<VulkanFence> cmd_submit_finish_fence;
+
+    std::shared_ptr<BatchWaitInfo> gfx_submission_wait_info;
+    std::vector<VkCommandBuffer> gfx_cmd_submission_buffers;
 
     std::shared_ptr<PresentRenderNode> present_render_node;
     std::shared_ptr<RenderGraph> render_graph;
@@ -106,7 +104,7 @@ public:
     void updateCommand(const std::shared_ptr<VulkanBuffer>& data_buffer, std::shared_ptr<CpuResource> cpu_resource, uint32_t frame_index = LAST_AVAILABLE_FRAME);
 
     void beginFrame(unsigned image_index);
-    void recordCommandBuffer(unsigned image_index);
+    //void recordCommandBuffer(unsigned image_index);
     void drawFrame(unsigned image_index);
     
     std::shared_ptr<PerFrame>& getFrameData(uint32_t image_index);
