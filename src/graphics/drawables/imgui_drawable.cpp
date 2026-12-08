@@ -148,8 +148,24 @@ std::shared_ptr<GraphicsRenderNode> ImGUIDrawable::makeRenderable(uint32_t image
         }
     );
 
-    render_node->addReadDependency(m_per_frame[image_index]->vertex_buffer, shader_signature->getInputAttributes(vertex_binding).getVertexBufferBindingName());
+    const std::shared_ptr<VulkanBuffer>& vertex_buffer = m_per_frame[image_index]->vertex_buffer;
+    vertex_buffer->AddUpdateMetadataFn(
+        [render_node]
+        (const std::shared_ptr<RenderResource>& bo){
+            render_node->setDirtyRead();
+        }
+    );
+    render_node->addReadDependency(vertex_buffer, shader_signature->getInputAttributes(vertex_binding).getVertexBufferBindingName());
+
+    const std::shared_ptr<VulkanBuffer>& index_buffer = m_per_frame[image_index]->index_buffer;
+    index_buffer->AddUpdateMetadataFn(
+        [render_node]
+        (const std::shared_ptr<RenderResource>& bo){
+            render_node->setDirtyRead();
+        }
+    );
     render_node->addReadDependency(m_per_frame[image_index]->index_buffer, shader_signature->getIndexBufferBindingName());
+
     render_node->addReadDependency(m_per_frame[image_index]->uniform_buffer, desc_set_layout->getBindingName(VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER));
     render_node->addReadDependency(m_font_texture, desc_set_layout->getBindingName(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER));
     render_node->addWriteDependency(swapchain_images[image_index], "resolve_attachment");

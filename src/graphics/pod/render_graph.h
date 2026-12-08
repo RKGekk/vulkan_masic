@@ -47,6 +47,7 @@ public:
 	const RenderNodeList& getTopologicallySortedNodes();
 	const RenderNodePtr& getRenderNodeByID(size_t id) const;
 	const std::vector<std::shared_ptr<DependencyLevel>>& getDependencyLevels();
+	size_t getRenderNodeDependencyLevel(const RenderNodePtr& render_node) const;
 
 	const RenderNodePtr& getMostRecentWritten(const RenderNodePtr& render_node, const std::string& global_resource_name) const;
 	RenderNodePtr getAnyWritten(const std::string& global_resource_name) const;

@@ -267,6 +267,8 @@ void VulkanRenderer::updateCommand(const std::shared_ptr<VulkanBuffer>& data_buf
     const std::shared_ptr<CommandBatch>& cpy_command = per_frame->copy_command;
     cpy_command->addResource(data_buffer);
     data_buffer->update(cpy_command, cpu_resource->getDataPtr(), cpu_resource->getSize());
+
+    
 }
 
 void VulkanRenderer::beginFrame(unsigned image_index) {
@@ -383,13 +385,19 @@ std::pair<bool, uint32_t> VulkanRenderer::acquire_next_image() {
         uint32_t prev_frame = m_prev_frame.front();
         m_prev_frame.erase(m_prev_frame.begin());
 
-        m_per_frame[prev_frame]->swapchain_available_fen->wait();
-        m_per_frame[prev_frame]->swapchain_available_fen->reset();
+        const std::shared_ptr<VulkanFence>& prev_swapchain_available_fen = m_per_frame[prev_frame]->swapchain_available_fen;
+        if(!prev_swapchain_available_fen->isFreeForUse()) {
+            prev_swapchain_available_fen->wait();
+            prev_swapchain_available_fen->reset();
+        }
 
         std::shared_ptr<PerFrame>& prev_per_frame = m_per_frame[prev_frame];
         std::shared_ptr<BatchWaitInfo>& prev_gfx_submission_wait_info = prev_per_frame->gfx_submission_wait_info;
-        prev_gfx_submission_wait_info->getCompleteSignalFence()->wait();
-        prev_gfx_submission_wait_info->getCompleteSignalFence()->reset();
+        const std::shared_ptr<VulkanFence>& gfx_complete_fence = prev_gfx_submission_wait_info->getCompleteSignalFence();
+        if(!gfx_complete_fence->isFreeForUse()) {
+            gfx_complete_fence->wait();
+            gfx_complete_fence->reset();
+        }
         
         m_spare_swapchain_available_fen.push_back(std::move(m_per_frame[prev_frame]->swapchain_available_fen));
         m_spare_swapchain_available_sem.push_back(std::move(m_per_frame[prev_frame]->swapchain_available_sem));

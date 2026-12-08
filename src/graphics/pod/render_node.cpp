@@ -235,3 +235,11 @@ bool RenderNode::isDirtyRead() const {
 bool RenderNode::isDirtyWrite() const {
     return m_dirty_write_dependency;
 }
+
+void RenderNode::setDirtyRead(bool dirty) {
+    m_dirty_read_dependency = dirty;
+}
+
+void RenderNode::setDirtyWrite(bool dirty) {
+    m_dirty_write_dependency = dirty;
+}

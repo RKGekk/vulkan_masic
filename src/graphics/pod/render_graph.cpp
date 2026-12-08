@@ -323,6 +323,11 @@ const std::vector<std::shared_ptr<DependencyLevel>>& RenderGraph::getDependencyL
     return m_dependency_levels;
 }
 
+size_t RenderGraph::getRenderNodeDependencyLevel(const RenderNodePtr& render_node) const {
+    if(!m_render_node_dependency_level.contains(render_node)) return NO_ID;
+    return m_render_node_dependency_level.at(render_node);
+}
+
 const RenderGraph::RenderNodePtr& RenderGraph::getMostRecentWritten(const RenderNodePtr& render_node, const std::string& gloabal_resuorce_name) const {
     size_t current_idx = getMostRecentWrittenIdentity(render_node, gloabal_resuorce_name);
     if(current_idx == NO_ID) {

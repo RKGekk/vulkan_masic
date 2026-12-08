@@ -123,6 +123,8 @@ public:
 
     bool isDirtyRead() const;
     bool isDirtyWrite() const;
+    void setDirtyRead(bool dirty = true);
+    void setDirtyWrite(bool dirty = true);
 
 protected:
     std::string m_render_node_name;
