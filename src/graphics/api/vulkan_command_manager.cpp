@@ -239,9 +239,12 @@ void VulkanCommandManager::transitionImageLayout(VkCommandBuffer command_buffer,
         destination_stage = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
     }
     else if(old_layout == VK_IMAGE_LAYOUT_UNDEFINED && new_layout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR) {
-        barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-        barrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT;
-        source_stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+        //barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        barrier.srcAccessMask = 0u;
+        //barrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT;
+        barrier.dstAccessMask = 0u;
+        //source_stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+        source_stage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
         destination_stage = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
     }
     else if(old_layout == VK_IMAGE_LAYOUT_UNDEFINED && new_layout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL) {

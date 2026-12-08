@@ -14,6 +14,8 @@
 #include "../api/vulkan_render_pass.h"
 #include "composite_command_batch.h"
 #include "../api/vulkan_command_buffer.h"
+#include "../../application.h"
+#include "../api/vulkan_command_manager.h"
 
 #include <algorithm>
 #include <utility>
@@ -22,12 +24,20 @@ bool DependencyLevel::NodeCompare::operator()(const std::shared_ptr<RenderNode>&
     return node_a->getExecutionOrder() < node_b->getExecutionOrder();
 }
 
-DependencyLevel::DependencyLevel(int level, uint32_t image_index) : m_level(level), m_image_index(image_index) {}
+DependencyLevel::DependencyLevel(int level, uint32_t image_index) : m_level(level), m_image_index(image_index) {
+    m_command_manager = Application::Get().GetRenderer().getCommandManager();
+    m_fb_transit_cmds = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::GRAPICS, VK_COMMAND_BUFFER_LEVEL_PRIMARY, image_index, 0u, 1u, 0u, "dep_lvl_fb_transition"s);
+}
 
 void DependencyLevel::destroy() {
     // for(const auto&[fb, command_batch] : m_fb_to_command_buffer_map) {
     //     command_batch->destroy();
     // }
+}
+
+void DependencyLevel::begin() {
+    recordCommandBuffer();
+    TransitionFBToProperState();
 }
 
 const std::unordered_set<std::shared_ptr<RenderNode>>& DependencyLevel::getNodes() const {
@@ -107,9 +117,12 @@ void DependencyLevel::addNode(std::shared_ptr<RenderNode> node) {
 // }
 
 void DependencyLevel::TransitionFBToProperState() {
+    m_fb_transit_cmds->reset();
+    m_fb_transit_cmds->beginCommandBuffer();
     for(const std::shared_ptr<PresentRenderNode>& present_render_node : m_present_nodes) {
         present_render_node->TransitionResourcesToProperState(m_fb_transit_cmds->getCommandBufer());
     }
+    m_fb_transit_cmds->endCommandBuffer();
 }
 
 void DependencyLevel::TransitionResourcesToProperState(VkCommandBuffer transition_command_buffer, const std::shared_ptr<VulkanFramebuffer>& fb) const {

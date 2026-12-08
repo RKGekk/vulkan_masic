@@ -288,6 +288,7 @@ void VulkanRenderer::beginFrame(unsigned image_index) {
 
     const std::shared_ptr<BatchWaitInfo>& gfx_submission_wait = per_frame->gfx_submission_wait_info;
     gfx_submission_wait->begin();
+    
     per_frame->present_render_node->clearWaitSemaphores();
     per_frame->present_render_node->addWaitSemaphore(gfx_submission_wait->getCompleteSignalSemaphore()->getSemaphore());
 }
@@ -342,7 +343,7 @@ void VulkanRenderer::drawFrame(unsigned image_index) {
     std::shared_ptr<BatchWaitInfo>& gfx_submission_wait_info = per_frame->gfx_submission_wait_info;
 
     gfx_submission_wait_info->addWaitSemaphore(per_frame->swapchain_available_sem, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
-    gfx_submission_wait_info->addWaitSemaphore(transfer_submission_wait->getCompleteSignalSemaphore(), VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT);
+    gfx_submission_wait_info->addWaitSemaphore(transfer_submission_wait->getCompleteSignalSemaphore(), VK_PIPELINE_STAGE_TRANSFER_BIT);
 
     m_command_manager->submitCommandBuffer(gfx_cmd_submission_buffers, PoolTypeEnum::GRAPICS, gfx_submission_wait_info);
     gfx_submission_wait_info->getCompleteSignalFence()->setOccupiedState();

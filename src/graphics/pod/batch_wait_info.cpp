@@ -15,8 +15,8 @@ bool BatchWaitInfo::init() {
     std::shared_ptr<VulkanSemaphoresManager>& semaphore_manager = renderer.getSemaphoreManager();
     std::shared_ptr<VulkanFenceManager>& fence_manager = renderer.getFenceManager();
 
-    m_complete_signal_semaphore = semaphore_manager->getSemaphore(m_name + "_"s + std::to_string(image_index) + "_complete_sem");
-    m_complete_signal_fence = fence_manager->getFence(m_name + "_"s + std::to_string(image_index) + "_complete_sem"s);
+    m_complete_signal_semaphore = semaphore_manager->getSemaphore(m_name + "_"s + std::to_string(m_image_index) + "_complete_sem");
+    m_complete_signal_fence = fence_manager->getFence(m_name + "_"s + std::to_string(m_image_index) + "_complete_fen"s);
 
     return true;
 }

@@ -19,6 +19,7 @@ class VulkanFramebuffer;
 class VulkanPipeline;
 class CompositeCommandBatch;
 class CommandBatch;
+class VulkanCommandManager;
 
 class DependencyLevel {
 public:
@@ -28,6 +29,8 @@ public:
 
     DependencyLevel(int level, uint32_t image_index);
     void destroy();
+
+    void begin();
 
     const std::unordered_set<std::shared_ptr<RenderNode>>& getNodes() const;
     const std::unordered_set<std::shared_ptr<GraphicsRenderNode>>& getGraphicsNodes() const;
@@ -53,6 +56,8 @@ public:
     bool isDirtyRead(const std::shared_ptr<VulkanPipeline>& pipeline) const;
 
 private:
+    std::shared_ptr<VulkanCommandManager> m_command_manager;
+
     std::unordered_set<std::shared_ptr<RenderNode>> m_nodes;
     std::unordered_set<std::shared_ptr<GraphicsRenderNode>> m_graphics_nodes;
     std::unordered_set<std::shared_ptr<RenderNode>> m_compute_nodes;

@@ -6,6 +6,7 @@
 bool VulkanFence::init(std::shared_ptr<VulkanDevice> device, bool signaled, std::string name) {
     m_device = device;
     m_free_for_use = !signaled;
+    m_name = std::move(name);
 	
 	VkFenceCreateInfo fen_info{};
     fen_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
@@ -14,6 +15,18 @@ bool VulkanFence::init(std::shared_ptr<VulkanDevice> device, bool signaled, std:
     if(result != VK_SUCCESS) {
         throw std::runtime_error("failed to create fence!");
     }
+
+#ifndef NDEBUG
+    std::string fence_name = "fence_"s + m_name;
+    auto vkSetDebugUtilsObjectNameEXT = (PFN_vkSetDebugUtilsObjectNameEXT)vkGetInstanceProcAddr(Application::GetInstance().getInstance(), "vkSetDebugUtilsObjectNameEXT");
+    VkDebugUtilsObjectNameInfoEXT name_info = {};
+    name_info.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT;
+    name_info.objectType = VK_OBJECT_TYPE_FENCE;
+    name_info.objectHandle = (uint64_t)m_fence;
+    name_info.pObjectName = fence_name.c_str();
+
+    vkSetDebugUtilsObjectNameEXT(m_device->getDevice(), &name_info);
+#endif    
 
 	return true;
 }
