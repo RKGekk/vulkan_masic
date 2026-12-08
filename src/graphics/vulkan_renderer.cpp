@@ -342,7 +342,7 @@ void VulkanRenderer::drawFrame(unsigned image_index) {
     std::shared_ptr<BatchWaitInfo>& transfer_submission_wait = per_frame->transfer_submission_wait;
     std::shared_ptr<BatchWaitInfo>& gfx_submission_wait_info = per_frame->gfx_submission_wait_info;
 
-    gfx_submission_wait_info->addWaitSemaphore(per_frame->swapchain_available_sem, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+    gfx_submission_wait_info->addWaitSemaphore(per_frame->swapchain_available_sem, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT);
     gfx_submission_wait_info->addWaitSemaphore(transfer_submission_wait->getCompleteSignalSemaphore(), VK_PIPELINE_STAGE_TRANSFER_BIT);
 
     m_command_manager->submitCommandBuffer(gfx_cmd_submission_buffers, PoolTypeEnum::GRAPICS, gfx_submission_wait_info);
@@ -380,11 +380,19 @@ std::pair<bool, uint32_t> VulkanRenderer::acquire_next_image() {
 
     uint32_t min_image_count = m_swapchain->getSwapchainParams().minImageCount;
     if(m_prev_frame.size() >= min_image_count) {
-        m_per_frame[m_prev_frame.front()]->swapchain_available_fen->wait();
-        m_per_frame[m_prev_frame.front()]->swapchain_available_fen->reset();
-        m_spare_swapchain_available_fen.push_back(std::move(m_per_frame[m_prev_frame.front()]->swapchain_available_fen));
-        m_spare_swapchain_available_sem.push_back(std::move(m_per_frame[m_prev_frame.front()]->swapchain_available_sem));
+        uint32_t prev_frame = m_prev_frame.front();
         m_prev_frame.erase(m_prev_frame.begin());
+
+        m_per_frame[prev_frame]->swapchain_available_fen->wait();
+        m_per_frame[prev_frame]->swapchain_available_fen->reset();
+
+        std::shared_ptr<PerFrame>& prev_per_frame = m_per_frame[prev_frame];
+        std::shared_ptr<BatchWaitInfo>& prev_gfx_submission_wait_info = prev_per_frame->gfx_submission_wait_info;
+        prev_gfx_submission_wait_info->getCompleteSignalFence()->wait();
+        prev_gfx_submission_wait_info->getCompleteSignalFence()->reset();
+        
+        m_spare_swapchain_available_fen.push_back(std::move(m_per_frame[prev_frame]->swapchain_available_fen));
+        m_spare_swapchain_available_sem.push_back(std::move(m_per_frame[prev_frame]->swapchain_available_sem));
     }
     
     std::shared_ptr<VulkanSemaphore> swapchain_available_sem = std::move(m_spare_swapchain_available_sem.back());
