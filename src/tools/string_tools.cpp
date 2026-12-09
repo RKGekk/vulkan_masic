@@ -2005,3 +2005,26 @@ std::vector<VkFormat> getFormatCandidates(const pugi::xml_node& candidates_node)
 
 	return candidates;
 }
+
+std::string getPoolTypeEnumStr(PoolTypeEnum pt) {
+	using namespace std::literals;
+	switch (pt) {
+		case PoolTypeEnum::GRAPICS : return "GRAPICS"s;
+		case PoolTypeEnum::TRANSFER : return "TRANSFER"s;
+		case PoolTypeEnum::COMPUTE : return "COMPUTE"s;
+		case PoolTypeEnum::ASYNC_COMPUTE : return "ASYNC_COMPUTE"s;
+		case PoolTypeEnum::ASYNC_TRANSFER : return "ASYNC_TRANSFER"s;
+		case PoolTypeEnum::VIDEO_DECODE : return "VIDEO_DECODE"s;
+		case PoolTypeEnum::VIDEO_ENCODE : return "VIDEO_ENCODE"s;
+	}
+	return ""s;
+}
+
+std::string getCommandBufferLevelStr(VkCommandBufferLevel cmd_lvl) {
+	using namespace std::literals;
+	switch (cmd_lvl) {
+		case VK_COMMAND_BUFFER_LEVEL_PRIMARY : return "PRIMARY"s;
+		case VK_COMMAND_BUFFER_LEVEL_SECONDARY : return "SECONDARY"s;
+	}
+	return ""s;
+}

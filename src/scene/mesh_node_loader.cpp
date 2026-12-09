@@ -549,12 +549,12 @@ std::shared_ptr<ModelData> MeshNodeLoader::GetMeshModel(size_t mesh_idx, size_t 
 		std::vector<char> raw_idx_buff(raw_sz);
 		if(idx_type == VK_INDEX_TYPE_UINT16) {
 			for(uint16_t i = 0u; i < num_vertices; ++i) {
-				pack_uint16(raw_idx_buff, i);
+				pack_uint16_le(raw_idx_buff, i);
 			}
 		}
 		else if (idx_type == VK_INDEX_TYPE_UINT32) {
 			for(uint32_t i = 0u; i < num_vertices; ++i) {
-				pack_uint16(raw_idx_buff, i);
+				pack_uint16_le(raw_idx_buff, i);
 			}
 		}
 		std::shared_ptr<CpuResource> idx_buff = std::make_shared<CpuResource>(idx_buff_name + "CPU"s);
@@ -1129,19 +1129,20 @@ std::shared_ptr<CpuResource> MeshNodeLoader::GetIndices(const tinygltf::Buffer& 
 	size_t buffer_stride_bytes = gltf_view.byteStride ? gltf_view.byteStride : component_size;
 
 	size_t raw_sz = idx_type == VK_INDEX_TYPE_UINT16 ? elements_count * 2u : elements_count * 4u;
-	std::vector<char> raw_idx_buff(raw_sz);
+	std::vector<char> raw_idx_buff;
+	raw_idx_buff.reserve(raw_sz);
 	if(idx_type == VK_INDEX_TYPE_UINT16) {
-		std::vector<uint16_t> indices(elements_count);
+		//std::vector<uint16_t> indices(elements_count);
 		for (size_t current_element_num = 0u; current_element_num < elements_count; ++current_element_num) {
 			int16_t indice = GetIndice16(gltf_buffer, buffer_offset_bytes, current_element_num, component_size, buffer_stride_bytes);
-			pack_uint16(raw_idx_buff, indice);
+			pack_uint16_le(raw_idx_buff, indice);
 		}
 	}
 	else if (idx_type == VK_INDEX_TYPE_UINT32) {
-		std::vector<uint32_t> indices(elements_count);
+		//std::vector<uint32_t> indices(elements_count);
 		for (size_t current_element_num = 0u; current_element_num < elements_count; ++current_element_num) {
 			int32_t indice = GetIndice32(gltf_buffer, buffer_offset_bytes, current_element_num, component_size, buffer_stride_bytes);
-			pack_uint16(raw_idx_buff, indice);
+			pack_uint32_le(raw_idx_buff, indice);
 		}
 	}
 

@@ -18,6 +18,8 @@
 #include "graphics/drawables/basic_drawable.h"
 #include "graphics/api/vulkan_swapchain.h"
 
+#include "tools/nsight_include.h"
+
 std::unique_ptr<Application> gs_pSingeton;
 std::once_flag gs_only_once;
 
@@ -146,6 +148,12 @@ const std::shared_ptr<BaseEngineLogic>& Application::GetGameLogic() const {
 
 void Application::mainLoop() {
     bool exit = false;
+
+#ifdef USE_NSIGHT_GRAPHICS_SDK
+    // Start capturing before Frame 0 command buffers are recorded
+    NsightVulkanCapture::StartCapture();
+#endif
+
     while(!exit) {
         auto [image_available, image_index] = m_renderer.acquire_next_image();
         if(!image_available) continue;
@@ -156,6 +164,12 @@ void Application::mainLoop() {
 		    (*i)->VOnRender(m_timer, image_index, 0u);
 	    }
         m_renderer.drawFrame(image_index);
+
+#ifdef USE_NSIGHT_GRAPHICS_SDK
+        if (m_renderer.getTotalFrames() >= 4u) {
+            NsightVulkanCapture::StopCapture();
+        }
+#endif        
     }
 }
 

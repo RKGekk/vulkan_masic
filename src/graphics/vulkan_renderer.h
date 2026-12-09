@@ -113,6 +113,7 @@ public:
 
     std::pair<bool, uint32_t> acquire_next_image();
     uint32_t getLastFrame() const;
+    uint32_t getTotalFrames() const;
 
 private:
     uint32_t getPrevFrame() const;
@@ -136,6 +137,7 @@ private:
     std::shared_ptr<ThreadPool> m_thread_pool;
     uint32_t m_frame;
     std::vector<uint32_t> m_prev_frame;
+    uint32_t m_total_frames;
 
     std::vector<std::shared_ptr<VulkanSemaphore>> m_spare_swapchain_available_sem;
     std::vector<std::shared_ptr<VulkanFence>> m_spare_swapchain_available_fen;

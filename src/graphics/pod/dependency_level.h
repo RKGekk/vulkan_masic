@@ -28,6 +28,7 @@ public:
     };
 
     DependencyLevel(int level, uint32_t image_index);
+    bool init();
     void destroy();
 
     void begin();

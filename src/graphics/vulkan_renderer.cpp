@@ -45,6 +45,8 @@ void PerFrame::destroy(VulkanRenderer& renderer) {
 bool VulkanRenderer::init(std::shared_ptr<VulkanDevice> device, std::shared_ptr<WindowSurface> window, std::shared_ptr<ThreadPool> thread_pool) {
     using namespace std::literals;
 
+    m_total_frames = 0u;
+
     m_device = std::move(device);
     m_thread_pool = std::move(thread_pool);
 
@@ -428,11 +430,17 @@ std::pair<bool, uint32_t> VulkanRenderer::acquire_next_image() {
     m_per_frame[m_frame]->swapchain_available_fen = std::move(swapchain_available_fen);
     m_per_frame[m_frame]->swapchain_available_fen->setOccupiedState();
 
+    ++m_total_frames;
+
     return {true, m_frame};
 }
 
 uint32_t VulkanRenderer::getLastFrame() const {
     return m_frame;
+}
+
+uint32_t VulkanRenderer::getTotalFrames() const {
+    return m_total_frames;
 }
 
 uint32_t VulkanRenderer::getPrevFrame() const {

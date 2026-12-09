@@ -262,6 +262,7 @@ void RenderGraph::build_dependency_levels() {
     m_dependency_levels.resize(max_lvl);
     for (int level = 0; level < max_lvl; ++level) {
         std::shared_ptr<DependencyLevel> dependency_level = std::make_shared<DependencyLevel>(level, m_image_index);
+        dependency_level->init();
         m_dependency_levels[level] = std::move(dependency_level);
     }
 

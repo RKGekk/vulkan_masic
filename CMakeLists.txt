@@ -7,6 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED True)
 set(CMAKE_BUILD_PARALLEL_LEVEL 18)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(ENABLE_NSIGHT_SDK ON)
 
 if(MSVC)
     add_compile_options(/MP)
@@ -255,6 +256,8 @@ set(APP_SOURCES
     "${SRC_DIR}/tools/thread_safe_lookup_table.cpp"
     "${SRC_DIR}/tools/arena_allocator.h"
     "${SRC_DIR}/tools/arena_allocator.cpp"
+    "${SRC_DIR}/tools/nsight_include.h"
+    "${SRC_DIR}/tools/nsight_include.cpp"
     "${SRC_DIR}/scene/mesh_node_loader.h"
     "${SRC_DIR}/scene/mesh_node_loader.cpp"
     "${SRC_DIR}/scene/mesh_node_geometry_generator.h"
@@ -548,4 +551,50 @@ if(WIN32)
     target_link_libraries(vktutorial PRIVATE Vulkan::Vulkan glfw ${GLFW_LIBRARIES} glm::glm imgui::imgui pugixml::shared pugixml::pugixml)
 else()
     target_link_libraries(vktutorial PRIVATE Vulkan::Vulkan glfw ${GLFW_LIBRARIES} glm::glm imgui::imgui pugixml::static pugixml::pugixml)
+endif()
+
+if(ENABLE_NSIGHT_SDK)
+    # 1. Search standard NVIDIA Nsight Graphics installation directories
+    if(WIN32)
+        file(GLOB NGFX_ROOT_CANDIDATES "C:/Program Files/NVIDIA Corporation/Nsight Graphics *")
+    elseif(UNIX AND NOT APPLE)
+        file(GLOB NGFX_ROOT_CANDIDATES
+            "/opt/nvidia/nsight-graphics/*"
+            "$ENV{HOME}/nvidia/nsight-graphics/*"
+            "/usr/local/NVIDIA-Nsight-Graphics-*"
+        )
+    endif()
+
+    # Allow manual override via -DNGFX_ROOT_DIR=/path/to/nsight
+    if(NOT DEFINED NGFX_ROOT_DIR AND NGFX_ROOT_CANDIDATES)
+        list(SORT NGFX_ROOT_CANDIDATES)
+        list(GET NGFX_ROOT_CANDIDATES -1 NGFX_ROOT_DIR)
+    endif()
+
+    # 2. Locate the versioned SDK subfolder inside SDKs/NsightGraphicsSDK
+    file(GLOB NGFX_SDK_CANDIDATES "${NGFX_ROOT_DIR}/SDKs/NsightGraphicsSDK/*")
+    if(NGFX_SDK_CANDIDATES)
+        list(SORT NGFX_SDK_CANDIDATES)
+        list(GET NGFX_SDK_CANDIDATES -1 NGFX_SDK_INCLUDE_DIR)
+    endif()
+
+    if(EXISTS "${NGFX_SDK_INCLUDE_DIR}/include/NGFX_GraphicsCapture_Vulkan.h")
+        message(STATUS "Found Nsight Graphics SDK: ${NGFX_SDK_INCLUDE_DIR}")
+
+        add_library(NsightGraphicsSDK INTERFACE)
+        target_include_directories(NsightGraphicsSDK INTERFACE "${NGFX_SDK_INCLUDE_DIR}/include")
+        target_compile_definitions(NsightGraphicsSDK INTERFACE
+            USE_NSIGHT_GRAPHICS_SDK=1
+            NGFX_DEFAULT_INSTALL_PATH="${NGFX_ROOT_DIR}"
+        )
+
+        # Linux requires libdl for NGFX_LoadLib_NoVerification / dlopen
+        if(UNIX AND NOT APPLE)
+            target_link_libraries(NsightGraphicsSDK INTERFACE ${CMAKE_DL_LIBS})
+        endif()
+
+        target_link_libraries(vktutorial PRIVATE NsightGraphicsSDK)
+    else()
+        message(WARNING "Nsight Graphics SDK not found. Pass -DNGFX_ROOT_DIR=<path> to CMake.")
+    endif()
 endif()

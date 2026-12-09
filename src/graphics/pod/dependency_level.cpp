@@ -26,7 +26,12 @@ bool DependencyLevel::NodeCompare::operator()(const std::shared_ptr<RenderNode>&
 
 DependencyLevel::DependencyLevel(int level, uint32_t image_index) : m_level(level), m_image_index(image_index) {
     m_command_manager = Application::Get().GetRenderer().getCommandManager();
-    m_fb_transit_cmds = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::GRAPICS, VK_COMMAND_BUFFER_LEVEL_PRIMARY, image_index, 0u, 1u, 0u, "dep_lvl_fb_transition"s);
+}
+
+bool DependencyLevel::init() {
+    using namespace std::literals;
+    m_fb_transit_cmds = m_command_manager->allocCommandBufferPtr(PoolTypeEnum::GRAPICS, VK_COMMAND_BUFFER_LEVEL_PRIMARY, m_image_index, 0u, 1u, 0u, "dep_lvl"s + std::to_string(m_level) + "_fb_transition"s);
+    return true;
 }
 
 void DependencyLevel::destroy() {

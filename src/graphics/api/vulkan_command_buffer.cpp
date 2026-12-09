@@ -9,6 +9,7 @@
 #include "vulkan_semaphore.h"
 #include "vulkan_command_manager.h"
 #include "../vulkan_renderer.h"
+#include "../../tools/string_tools.h"
 
 const std::shared_ptr<CommandBatch> CommandBatch::NO_COMMAND = nullptr;
 
@@ -44,8 +45,22 @@ bool CommandBatch::init(size_t count, std::shared_ptr<CommandBatchInfo> batch_in
     }
 
 #ifndef NDEBUG
+    std::string pt_str = getPoolTypeEnumStr(m_batch_info->pool_type);
+    std::string cmd_lvl_str = getCommandBufferLevelStr(m_batch_info->command_level);
     for (size_t i = 0u; i < count; ++i) {
-        std::string cmd_buff_name = "command_buffer_"s + m_name + "_"s + std::to_string(i);
+        std::string cmd_buff_name = "command_buffer_"s
+                                  + cmd_lvl_str
+                                  + "_"s
+                                  + m_name
+                                  + "_"s 
+                                  + pt_str 
+                                  + "("s
+                                  + std::to_string(m_batch_info->frame_id)
+                                  + ","s
+                                  + std::to_string(m_batch_info->thread_id)
+                                  + ")"s
+                                  + "_ct"s
+                                  + std::to_string(i);
         auto vkSetDebugUtilsObjectNameEXT = (PFN_vkSetDebugUtilsObjectNameEXT)vkGetInstanceProcAddr(Application::GetInstance().getInstance(), "vkSetDebugUtilsObjectNameEXT");
         VkDebugUtilsObjectNameInfoEXT name_info = {};
         name_info.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT;

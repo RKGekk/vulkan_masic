@@ -41,8 +41,14 @@
 #include "tools/string_tools.h"
 #include "tools/game_timer.h"
 
+#include "tools/nsight_include.h"
+
 int main(int, char**){
     using namespace std::literals;
+
+#ifdef USE_NSIGHT_GRAPHICS_SDK
+    NsightVulkanCapture::InjectAndInit();
+#endif
 
     ApplicationOptions cfg;
     cfg.Init("application_options.xml"s);

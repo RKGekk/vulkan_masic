@@ -25,6 +25,7 @@
 #include <glm/mat4x4.hpp>
 
 #include "../graphics/pod/vertex_format.h"
+#include "../graphics/api/vulkan_command_pool_type.h"
 
 #define STR1(x) #x
 #define STR(x) STR1(x)
@@ -211,3 +212,6 @@ VkFramebufferCreateFlags getFramebufferCreateFlag(const std::string& flag_str);
 VkComponentMapping getComponentMapping(const pugi::xml_node& mapping_node);
 VkSamplerCreateInfo getSamplerCreateInfo(const pugi::xml_node& sampler_node);
 std::vector<VkFormat> getFormatCandidates(const pugi::xml_node& candidates_node);
+
+std::string getPoolTypeEnumStr(PoolTypeEnum pt);
+std::string getCommandBufferLevelStr(VkCommandBufferLevel cmd_lvl);
