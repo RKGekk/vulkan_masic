@@ -258,9 +258,9 @@ std::shared_ptr<VulkanImageBuffer> VulkanRenderer::makeTransferImgCommand(VkExte
 
 void VulkanRenderer::updateCommand(const std::shared_ptr<VulkanBuffer>& data_buffer, const void* data_ptr, size_t buffer_size, uint32_t frame_index) {
     using namespace std::literals;
-    std::shared_ptr<CpuResource> vertex_cpu_buff = m_resources_manager->create_cpu_buffer(data_buffer->getName() + "_cpu_data_buffer"s, buffer_size, data_ptr);
+    std::shared_ptr<CpuResource> cpu_buff = m_resources_manager->create_cpu_buffer(data_buffer->getName() + "_cpu_data_buffer"s, buffer_size, data_ptr);
     
-    updateCommand(data_buffer, std::move(vertex_cpu_buff), frame_index);
+    updateCommand(data_buffer, std::move(cpu_buff), frame_index);
 }
 
 void VulkanRenderer::updateCommand(const std::shared_ptr<VulkanBuffer>& data_buffer, std::shared_ptr<CpuResource> cpu_resource, uint32_t frame_index) {
@@ -269,8 +269,6 @@ void VulkanRenderer::updateCommand(const std::shared_ptr<VulkanBuffer>& data_buf
     const std::shared_ptr<CommandBatch>& cpy_command = per_frame->copy_command;
     cpy_command->addResource(data_buffer);
     data_buffer->update(cpy_command, cpu_resource->getDataPtr(), cpu_resource->getSize());
-
-    
 }
 
 void VulkanRenderer::beginFrame(unsigned image_index) {

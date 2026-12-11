@@ -20,7 +20,7 @@ bool VulkanBuffer::init(std::shared_ptr<BufferConfig> buffer_config) {
     m_buffer_config = buffer_config;
 
     if (m_buffer_config->isSizeDynamic()) return true;
-
+    
     VkResult result = vkCreateBuffer(m_device->getDevice(), &m_buffer_config->getBufferInfo(), nullptr, &m_buffer);
     if (result != VK_SUCCESS) {
         throw std::runtime_error("failed to create buffer!");
@@ -38,18 +38,9 @@ bool VulkanBuffer::init(std::shared_ptr<BufferConfig> buffer_config) {
     vkSetDebugUtilsObjectNameEXT(m_device->getDevice(), &name_info);
 #endif
     
-    VkMemoryRequirements mem_req;
-    vkGetBufferMemoryRequirements(m_device->getDevice(), m_buffer, &mem_req);
-    uint32_t mem_type_idx = m_device->findMemoryType(mem_req.memoryTypeBits, m_buffer_config->getMemoryProperties());
-    m_buffer_config->setAlignedSize(mem_req.size);
-    m_buffer_config->setAlignment(mem_req.alignment);
+    m_buffer_config->setMemoryRequirements(m_buffer);
   
-    VkMemoryAllocateInfo alloc_info = {};
-    alloc_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    alloc_info.pNext = nullptr;
-    alloc_info.allocationSize = mem_req.size;
-    alloc_info.memoryTypeIndex = mem_type_idx;
- 
+    VkMemoryAllocateInfo alloc_info = m_buffer_config->getMemoryAllocationInfo();
     result = vkAllocateMemory(m_device->getDevice(), &alloc_info, nullptr, &m_memory);
     if(result != VK_SUCCESS) {
         throw std::runtime_error("failed to allocate buffer memory!");
@@ -58,7 +49,7 @@ bool VulkanBuffer::init(std::shared_ptr<BufferConfig> buffer_config) {
     vkBindBufferMemory(m_device->getDevice(), m_buffer, m_memory, offset);
 
     if(m_buffer_config->getMemoryProperties() & (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
-        vkMapMemory(m_device->getDevice(), m_memory, 0, mem_req.size, 0u, &m_mapped);
+        vkMapMemory(m_device->getDevice(), m_memory, 0, VK_WHOLE_SIZE, 0u, &m_mapped);
     }
 
     for(const auto&[view_type_name, view_cfg_ptr] : m_buffer_config->getViewMap()) {
@@ -136,7 +127,7 @@ void* VulkanBuffer::getMappedBuffer() const {
 }
 
 VkDeviceSize VulkanBuffer::getAlignedSize() const {
-    return m_buffer_config->getBufferInfo().size;
+    return m_buffer_config->getAlignedSize();
 }
 
 VkDeviceSize VulkanBuffer::getNotAlignedSize() const {
@@ -166,10 +157,10 @@ const std::unordered_map<std::string, VkBufferView>& VulkanBuffer::getBufferView
 void VulkanBuffer::update(const std::shared_ptr<CommandBatch>& command_buffer, const void* src_data, VkDeviceSize buffer_size, VkAccessFlags dstAccessMask) {
     using namespace std::literals;
 
-    if (buffer_size > m_buffer_config->getBufferInfo().size && m_buffer_config->isSizeDynamic()) {
+    //if ((buffer_size > m_buffer_config->getBufferInfo().size) && m_buffer_config->isSizeDynamic()) {
+    if ((buffer_size > m_buffer_config->getNotAlignedSize()) && m_buffer_config->isSizeDynamic()) {
         destroy();
         m_buffer_config->setNotAlignedSize(buffer_size);
-        m_buffer_config->setAlignedSize(buffer_size);
         m_buffer_config->setSizeDynamic(false);
         init(m_buffer_config);
         m_buffer_config->setSizeDynamic(true);
@@ -179,7 +170,6 @@ void VulkanBuffer::update(const std::shared_ptr<CommandBatch>& command_buffer, c
     else if (buffer_size > m_buffer_config->getBufferInfo().size) {
         destroy();
         m_buffer_config->setNotAlignedSize(buffer_size);
-        m_buffer_config->setAlignedSize(buffer_size);
         init(m_buffer_config);
         std::shared_ptr<VulkanBuffer> my_bo = shared_from_this();
         for(auto& fn : m_update_functions) fn(my_bo);

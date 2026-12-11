@@ -10,10 +10,14 @@
 bool BufferConfig::init(const std::shared_ptr<VulkanDevice>& device, const std::string& name, const pugi::xml_node& buffer_data, const std::shared_ptr<VulkanFormatManager>& format_manager) {
     using namespace std::literals;
 
+    Application& app = Application::Get();
+    VulkanRenderer& renderer = app.GetRenderer();
+
+    m_buffer_info = {};
     m_buffer_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
 
     static std::vector<uint32_t> families = Application::GetRenderer().getCommandManager()->getQueueFamilyIndices().getIndices();
-    m_buffer_info.sharingMode = Application::GetRenderer().getCommandManager()->getBufferSharingMode();
+    m_buffer_info.sharingMode = renderer.getCommandManager()->getBufferSharingMode();
     m_buffer_info.queueFamilyIndexCount = static_cast<uint32_t>(families.size());
     m_buffer_info.pQueueFamilyIndices = families.data();
 
@@ -27,10 +31,10 @@ bool BufferConfig::init(const std::shared_ptr<VulkanDevice>& device, const std::
     }
 
     m_buffer_info.size = buffer_data.child("Size").text().as_uint();
-    m_not_aligned_size = m_buffer_info.size;
-    m_alignment = 1;
     m_dynamic_size = buffer_data.child("Size").attribute("dynamic").as_bool();
     m_deffered_size = buffer_data.child("Size").attribute("deffered").as_bool();
+    m_memory_requirements = {};
+    m_alloc_info = {};
 
     for (pugi::xml_node flag_node = buffer_data.child("BufferUsageFlags").first_child(); flag_node; flag_node = flag_node.next_sibling()) {
         m_buffer_info.usage |= getBufferUsageFlag(flag_node.text().as_string());
@@ -86,24 +90,43 @@ bool BufferConfig::isSizeDeffered() const {
     return m_deffered_size;
 }
 
-void BufferConfig::setAlignedSize(VkDeviceSize sz) {
+void BufferConfig::setNotAlignedSize(VkDeviceSize sz) {
     m_buffer_info.size = sz;
 }
 
-void BufferConfig::setNotAlignedSize(VkDeviceSize sz) {
-    m_not_aligned_size = sz;
+VkDeviceSize BufferConfig::getNotAlignedSize() const {
+    return m_buffer_info.size;
 }
 
-VkDeviceSize BufferConfig::getNotAlignedSize() const {
-    return m_not_aligned_size;
+void BufferConfig::setMemoryRequirements(VkBuffer buffer) {
+    Application& app = Application::Get();
+    VulkanRenderer& renderer = app.GetRenderer();
+    const std::shared_ptr<VulkanDevice>& device = renderer.GetDevice();
+
+    vkGetBufferMemoryRequirements(device->getDevice(), buffer, &m_memory_requirements);
+    m_memory_type_idx = device->findMemoryType(m_memory_requirements.memoryTypeBits, m_memory_properties);
+
+    m_alloc_info = {};
+    m_alloc_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    m_alloc_info.pNext = nullptr;
+    m_alloc_info.allocationSize = m_memory_requirements.size;
+    m_alloc_info.memoryTypeIndex = m_memory_type_idx;
+}
+
+uint32_t BufferConfig::getMemoryTypeIndex() const {
+    return m_memory_type_idx;
+}
+
+const VkMemoryAllocateInfo& BufferConfig::getMemoryAllocationInfo() const {
+    return m_alloc_info;
+}
+
+VkDeviceSize BufferConfig::getAlignedSize() const {
+    return m_memory_requirements.size;
 }
     
-void BufferConfig::setAlignment(VkDeviceSize alignment) {
-    m_alignment = alignment;
-}
-
 VkDeviceSize BufferConfig::getAlignment() const {
-    return m_alignment;
+    return m_memory_requirements.alignment;
 }
 
 const VkBufferCreateInfo& BufferConfig::getBufferInfo() const {
@@ -135,10 +158,8 @@ std::shared_ptr<BufferConfig> BufferConfig::makeInstance(std::string name, VkDev
 
     if(m_deffered_size) {
         instance_ptr->m_buffer_info.size = buffer_size;
-        instance_ptr->m_alignment = 1u;
     }
 
-    instance_ptr->m_not_aligned_size = buffer_size;
     instance_ptr->m_dynamic_size = m_dynamic_size;
     instance_ptr->m_deffered_size = false;
     instance_ptr->m_memory_properties = m_memory_properties;

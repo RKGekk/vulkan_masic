@@ -216,10 +216,10 @@ void ImGUIDrawable::update(const GameTimerDelta& delta, uint32_t image_index) {
     uint32_t vtxOffset = 0;
     uint32_t idxOffset = 0;
     ImDrawVert* vtx = (ImDrawVert*)per_frame->imgui_vtx.data();
-    uint16_t* idx = (uint16_t*)per_frame->imgui_idx.data();
+    ImDrawIdx* idx = (ImDrawIdx*)per_frame->imgui_idx.data();
     for (const ImDrawList* cmdList : dd->CmdLists) {
-        size_t vtx_sz = cmdList->VtxBuffer.Size * sizeof(ImDrawVert);
-        size_t idx_sz = cmdList->IdxBuffer.Size * sizeof(ImDrawIdx);
+        const size_t vtx_sz = static_cast<size_t>(cmdList->VtxBuffer.Size) * sizeof(ImDrawVert);
+        const size_t idx_sz = static_cast<size_t>(cmdList->IdxBuffer.Size) * sizeof(ImDrawIdx);
 
         memcpy(vtx, cmdList->VtxBuffer.Data, vtx_sz);
         memcpy(idx, cmdList->IdxBuffer.Data, idx_sz);
@@ -230,8 +230,12 @@ void ImGUIDrawable::update(const GameTimerDelta& delta, uint32_t image_index) {
         index_sz += idx_sz;
     }
 
-    renderer.updateCommand(per_frame->vertex_buffer, per_frame->imgui_vtx.data(), vertex_sz, image_index);
-    renderer.updateCommand(per_frame->index_buffer, per_frame->imgui_idx.data(), index_sz, image_index);
+    if(vertex_sz) {
+        renderer.updateCommand(per_frame->vertex_buffer, per_frame->imgui_vtx.data(), vertex_sz, image_index);
+    }
+    if(index_sz) {
+        renderer.updateCommand(per_frame->index_buffer, per_frame->imgui_idx.data(), index_sz, image_index);
+    }
 
     size_t cmd_ct = 0u;
     for (const ImDrawList* cmdList : dd->CmdLists) {
@@ -264,6 +268,7 @@ void ImGUIDrawable::update(const GameTimerDelta& delta, uint32_t image_index) {
             renderable->getGraphicsRenderNodeConfig()->setIndexCount(cmd.ElemCount);
             renderable->getGraphicsRenderNodeConfig()->setFirstIndex(idxOffset + cmd.IdxOffset);
             renderable->getGraphicsRenderNodeConfig()->setVertexOffset(int32_t(vtxOffset + cmd.VtxOffset));
+            renderable->setDirtyRead();
 
             ++cmd_ct;
         }

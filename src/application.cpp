@@ -166,7 +166,7 @@ void Application::mainLoop() {
         m_renderer.drawFrame(image_index);
 
 #ifdef USE_NSIGHT_GRAPHICS_SDK
-        if (m_renderer.getTotalFrames() >= 4u) {
+        if (m_renderer.getTotalFrames() == 4u) {
             NsightVulkanCapture::StopCapture();
         }
 #endif        
