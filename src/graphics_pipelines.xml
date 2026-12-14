@@ -843,6 +843,36 @@
     </TypeOfResources>
 
     <Shaders>
+        <Shader name="basic_cubemap_vertex_shader">
+            <FilePath file_name="cubemap.vert"></FilePath>
+            <EntryPointName>main</EntryPointName>
+            <Stage>vertex</Stage>
+            <InputAttributeDescription index_buffer_bind_name="basic_color_index_buffer"
+                                       index_buffer_resource_type="basic_index_resource"
+                                       index_type="uint32">
+                <Binding num="0"
+                         vertex_buffer_bind_name="basic_color_vertex_buffer"
+                         input_rate="vertex"
+                         vertex_buffer_resource_type="basic_vertex_resource">
+                    <Attribute name="inPosition">
+                        <Location>0</Location>
+                        <GLSLFormat>vec3</GLSLFormat>
+                        <InternalFormat>r32g32b32_sfloat</InternalFormat>
+                        <Semantic num="0">POSITION</Semantic>
+                    </Attribute>
+                    <Attribute name="inColor">
+                        <Location>1</Location>
+                        <GLSLFormat>vec3</GLSLFormat>
+                        <InternalFormat>r32g32b32_sfloat</InternalFormat>
+                        <Semantic num="0">COLOR</Semantic>
+                    </Attribute>
+                </Binding>
+            </InputAttributeDescription>
+            <DescriptorSet>
+                <Set slot="0">basic_mvp_descriptor_set</Set>
+            </DescriptorSet>
+        </Shader>
+
         <Shader name="basic_color_vertex_shader">
             <FilePath file_name="color.vert"></FilePath>
             <EntryPointName>main</EntryPointName>
@@ -2224,6 +2254,32 @@
         </GraphicsRenderNode>
 
         <GraphicsRenderNode name="line_render">
+            <Pipeline>line_pipeline</Pipeline>
+            <DrawType>
+                <DrawIndexed type="all"></DrawIndexed>
+            </DrawType>
+            <FrameBufferName>basic_mulisample_render_framebuffer</FrameBufferName>
+            <DynamicStates>
+                <Viewport source="auto"></Viewport>
+                <Scissor source="auto"></Scissor>
+            </DynamicStates>
+            <DescriptorResourcesCreateAndUpdate>
+                <LayoutBinding name="camera_ubo" resource_creation_point="External">
+                    <Buffer>
+                        <BufferResourceType>camera_uniform_resource</BufferResourceType>
+                        <UpdateFunctionName>no_name</UpdateFunctionName>
+                    </Buffer>
+                </LayoutBinding>
+                <LayoutBinding name="model_ubo" resource_creation_point="RenderNodeCreationTime">
+                    <Buffer>
+                        <BufferResourceType>model_uniform_resource</BufferResourceType>
+                        <UpdateFunctionName>model_matrices_update</UpdateFunctionName>
+                    </Buffer>
+                </LayoutBinding>
+            </DescriptorResourcesCreateAndUpdate>
+        </GraphicsRenderNode>
+
+        <GraphicsRenderNode name="cubemap_render">
             <Pipeline>line_pipeline</Pipeline>
             <DrawType>
                 <DrawIndexed type="all"></DrawIndexed>

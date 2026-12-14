@@ -2636,6 +2636,19 @@
                                                 </xs:attribute>
                                             </xs:complexType>
                                         </xs:element>
+                                        <xs:element name="CubemapComponent" minOccurs="0" maxOccurs="1">
+                                            <xs:complexType>
+                                                <xs:sequence>
+                                                    <xs:element name="cubemap_px_file" type="xs:string" minOccurs="1" maxOccurs="1"></xs:element>
+                                                    <xs:element name="cubemap_mx_file" type="xs:string" minOccurs="1" maxOccurs="1"></xs:element>
+                                                    <xs:element name="cubemap_py_file" type="xs:string" minOccurs="1" maxOccurs="1"></xs:element>
+                                                    <xs:element name="cubemap_my_file" type="xs:string" minOccurs="1" maxOccurs="1"></xs:element>
+                                                    <xs:element name="cubemap_pz_file" type="xs:string" minOccurs="1" maxOccurs="1"></xs:element>
+                                                    <xs:element name="cubemap_mz_file" type="xs:string" minOccurs="1" maxOccurs="1"></xs:element>
+                                                    <xs:element name="extent_size" type="xs:float" minOccurs="1" maxOccurs="1"></xs:element>
+                                                </xs:sequence>
+                                            </xs:complexType>
+                                        </xs:element>
                                         <xs:element name="InverseKinematicsComponent" minOccurs="0" maxOccurs="1">
                                             <xs:complexType>
                                                 <xs:sequence>
