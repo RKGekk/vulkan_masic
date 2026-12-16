@@ -53,20 +53,51 @@ bool VulkanImageBuffer::init(VkImage image, std::shared_ptr<ImageBufferConfig> i
     return true;
 }
 
-bool VulkanImageBuffer::init(std::shared_ptr<CommandBatch>& command_buffer, std::shared_ptr<CpuResource> pixels, std::shared_ptr<ImageBufferConfig> image_buffer_config) {
+bool VulkanImageBuffer::init(std::shared_ptr<CommandBatch>& command_buffer, std::vector<std::shared_ptr<CpuResource>> layers_pixels, std::shared_ptr<ImageBufferConfig> image_buffer_config) {
     using namespace std::literals;
 
     init(std::move(image_buffer_config));
     
-    if(!pixels) {
+    if(!layers_pixels.size()) {
         return true;
     }
 
+    size_t layers_sz = layers_pixels.size();
     VkImageLayout image_layout = m_image_config->getImageInfo().initialLayout;
 
     if(m_image_config->getMemoryProperties() & (VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)) {
         if(m_image_config->getMemoryProperties() & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) {
-            memcpy(m_mapped, pixels->getDataPtr(), pixels->getSize());
+            if(m_image_config->getImageInfo().tiling != VK_IMAGE_TILING_LINEAR) {
+                throw std::runtime_error("failed to copy host coherent image with nonlinear tiling!");
+            }
+            uint32_t img_width = m_image_config->getImageInfo().extent.width;
+            uint32_t img_height = m_image_config->getImageInfo().extent.height;
+            const VkDeviceSize bytes_per_pixel = m_image_config->getFormat()->getBytesPerPixel();
+            const VkDeviceSize row_bytes = img_width * bytes_per_pixel;
+            size_t layers_sz = layers_pixels.size();
+            for(size_t layer_ct = 0u; layer_ct < layers_sz; ++layer_ct) {
+                const std::shared_ptr<CpuResource>& cpu_resource = layers_pixels[layer_ct];
+
+                VkImageSubresource subresource{};
+                subresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+                subresource.mipLevel = 0u;
+                subresource.arrayLayer = layer_ct;
+
+                VkSubresourceLayout layout{};
+                vkGetImageSubresourceLayout(m_device->getDevice(), m_image, &subresource, &layout);
+
+                char* dst_layer = static_cast<char*>(m_mapped) + layout.offset;
+                const char* src_layer = cpu_resource->getData().data(); // Pointer to face `layer` pixel data
+
+                for (uint32_t y = 0; y < img_height; ++y) {
+                    // Must copy row-by-row because layout.rowPitch may include driver alignment padding
+                    std::memcpy(
+                        dst_layer + y * layout.rowPitch,
+                        src_layer + y * row_bytes,
+                        row_bytes
+                    );
+                }
+            }
         }
         if(m_image_config->getMemoryProperties() & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) {
             VkMappedMemoryRange range{};
@@ -83,52 +114,69 @@ bool VulkanImageBuffer::init(std::shared_ptr<CommandBatch>& command_buffer, std:
         }
     }
     else {
+
         VulkanRenderer& renderer = Application::GetRenderer();
         std::shared_ptr<VulkanResourcesManager>& resources_manager = renderer.getResourcesManager();
-        std::shared_ptr<VulkanBuffer> staging_buffer = resources_manager->create_buffer(m_name + "_staging_buffer"s, STAGING_BUFFER_TYPE, std::move(pixels), command_buffer);
-        command_buffer->addResource(staging_buffer);
+        
+        for(size_t layer_ct = 0u; layer_ct < layers_sz; ++layer_ct) {
+            std::shared_ptr<CpuResource> cpu_resource = std::move(layers_pixels[layer_ct]);
 
-        image_layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-        if(m_image_config->getImageInfo().initialLayout != VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL) {
-            VulkanCommandManager::transitionImageLayout(
+            std::shared_ptr<VulkanBuffer> staging_buffer = resources_manager->create_buffer(m_name + "_staging_buffer_layer_"s + std::to_string(layer_ct), STAGING_BUFFER_TYPE, std::move(cpu_resource), command_buffer);
+            command_buffer->addResource(staging_buffer);
+
+            if(m_image_config->getImageInfo().initialLayout != VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL) {
+                VulkanCommandManager::transitionImageLayout(
+                    command_buffer->getCommandBufer(),
+                    m_image,
+                    m_image_config->getImageInfo().format,
+                    m_image_config->getImageInfo().initialLayout,
+                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                    m_image_config->getImageInfo().mipLevels
+                );
+            }
+            image_layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+
+            VkImageSubresourceLayers subresource;
+            subresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+            subresource.mipLevel = 0u;
+            subresource.baseArrayLayer = layer_ct;
+            subresource.layerCount = 1u;
+
+            VulkanCommandManager::copyBufferToImage(
                 command_buffer->getCommandBufer(),
+                staging_buffer->getBuffer(),
                 m_image,
-                m_image_config->getImageInfo().format,
-                m_image_config->getImageInfo().initialLayout,
+                m_image_config->getImageInfo().extent,
                 VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                m_image_config->getImageInfo().mipLevels
+                subresource
             );
         }
-        VulkanCommandManager::copyBufferToImage(
-            command_buffer->getCommandBufer(),
-            staging_buffer->getBuffer(),
-            m_image,
-            m_image_config->getImageInfo().extent,
-            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL
-        );
     }
 
     if(m_image_config->getImageInfo().mipLevels != 1u) {
-        VulkanCommandManager::generateMipmaps(
-            command_buffer->getCommandBufer(),
-            m_image,
-            m_image_config->getImageInfo().format,
-            m_image_config->getFormat()->getExtent2D(),
-            m_image_config->getImageInfo().mipLevels,
-            image_layout,
-            m_image_config->getAfterInitLayout()
-        );
+        for(size_t layer_ct = 0u; layer_ct < layers_sz; ++layer_ct) {
+            VulkanCommandManager::generateMipmaps(
+                command_buffer->getCommandBufer(),
+                m_image,
+                m_image_config->getImageInfo().format,
+                m_image_config->getFormat()->getExtent2D(),
+                m_image_config->getImageInfo().mipLevels,
+                image_layout,
+                m_image_config->getAfterInitLayout(),
+                layer_ct
+            );
+        }
         image_layout = m_image_config->getAfterInitLayout();
     }
 
     if(image_layout != m_image_config->getAfterInitLayout()) {
+        // one call for all layers VkImageSubresourceRange.layerCount = VK_REMAINING_ARRAY_LAYERS
         VulkanCommandManager::transitionImageLayout(
             command_buffer->getCommandBufer(),
             m_image,
             m_image_config->getImageInfo().format,
             m_image_config->getImageInfo().initialLayout,
-            m_image_config->getAfterInitLayout(),
-            1u
+            m_image_config->getAfterInitLayout()
         );
     }
 
@@ -153,10 +201,49 @@ bool VulkanImageBuffer::init(std::shared_ptr<CommandBatch>& command_buffer, cons
     std::shared_ptr<ImageBufferConfig> image_buffer_config = image_buffer_config_template->makeInstance(path_to_file + "_cfg"s, {(uint32_t)tex_width, (uint32_t)tex_height});
     std::shared_ptr<CpuResource> img_buff = std::make_shared<CpuResource>(path_to_file + "_image_CPU"s);
 	img_buff->init({array_start, array_end});
-    bool result = init(command_buffer, std::move(img_buff), std::move(image_buffer_config));
+    bool result = init(command_buffer, {std::move(img_buff)}, std::move(image_buffer_config));
     //command_buffer->addResource(std::move(img_buff));
 
     stbi_image_free(pixels);
+
+    return result;
+}
+
+bool VulkanImageBuffer::init(std::shared_ptr<CommandBatch>& command_buffer, const std::shared_ptr<ImageBufferConfig>& image_buffer_config_template, const std::vector<std::string>& layer_files) {
+    using namespace std::literals;
+
+    size_t layers_images_size = layer_files.size();
+    std::vector<std::shared_ptr<CpuResource>> layers_images;
+    layers_images.reserve(layers_images_size);
+
+    std::shared_ptr<ImageBufferConfig> image_buffer_config;
+    for (size_t image_ct = 0u; image_ct < layers_images_size; ++image_ct) {
+        const std::string& path_to_file = layer_files[image_ct];
+
+        int tex_width;
+        int tex_height;
+        int tex_channels;
+        //stbi_set_flip_vertically_on_load(true);
+        stbi_uc* pixels = stbi_load(path_to_file.c_str(), &tex_width, &tex_height, &tex_channels, STBI_rgb_alpha);
+        if (!pixels) {
+            throw std::runtime_error("failed to load texture image!");
+        }
+        size_t array_size = static_cast<size_t>(tex_width) * tex_height * tex_channels;
+        const char* array_start = reinterpret_cast<const char*>(pixels);
+        const char* array_end = array_start + array_size;
+
+        if(image_ct == 0u) {
+            image_buffer_config = image_buffer_config_template->makeInstance(path_to_file + "_cfg"s, {(uint32_t)tex_width, (uint32_t)tex_height});
+        }
+        std::shared_ptr<CpuResource> img_buff = std::make_shared<CpuResource>(path_to_file + "_image_CPU"s);
+	    img_buff->init({array_start, array_end});
+        layers_images.push_back(std::move(img_buff));
+        //command_buffer->addResource(std::move(img_buff));
+
+        stbi_image_free(pixels);
+    }
+
+    bool result = init(command_buffer, std::move(layers_images), std::move(image_buffer_config));
 
     return result;
 }
@@ -228,7 +315,6 @@ void VulkanImageBuffer::changeLayout(VkCommandBuffer command_buffer, VkImageLayo
         m_image_config->getImageInfo().format,
         old_layout,
         new_layout,
-        m_image_config->getImageInfo().mipLevels,
         source_stage
     );
 }

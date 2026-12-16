@@ -1956,6 +1956,9 @@
         </xs:sequence>
         <xs:attribute name="name" type="xs:string" use="required"></xs:attribute>
         <xs:attribute name="select" use="required">
+            <xs:annotation>
+                <xs:documentation>Let device choose suitable VkFormat</xs:documentation>
+            </xs:annotation>
             <xs:simpleType>
                 <xs:restriction base="xs:string">
                     <xs:enumeration value="auto"></xs:enumeration>

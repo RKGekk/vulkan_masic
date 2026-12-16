@@ -96,7 +96,10 @@ bool FormatConfig::init(std::shared_ptr<VulkanDevice> device, const std::shared_
     else {
         m_format = getFormat(format_data.child("Candidates").first_child().text().as_string());
     }
+    m_bytes_per_pixel = VulkanDevice::getBytesCount(m_format);
     m_has_stencil = m_device->hasStencilComponent(m_format);
+    m_can_sample = m_device->canSample(m_format, m_tiling);
+    m_can_filter = m_device->canFilter(m_format, m_tiling);
     m_color_space = getColorSpace(format_data.child("ColorSpace").text().as_string());
 
     return true;
@@ -247,6 +250,14 @@ bool FormatConfig::hasStencil() const {
     return m_has_stencil;
 }
 
+bool FormatConfig::canSample() const {
+    return m_can_sample;
+}
+
+bool FormatConfig::canFilter() const {
+    return m_can_filter;
+}
+
 size_t FormatConfig::getRawFormatBytesCount() const {
     size_t bytes_count = VulkanDevice::getBytesCount(m_format);
     size_t tide_size = m_extent_2D.width * m_extent_2D.height * m_extent_3D.depth * bytes_count;
@@ -255,6 +266,10 @@ size_t FormatConfig::getRawFormatBytesCount() const {
 
 float FormatConfig::getAspect() const {
     return m_aspect;
+}
+
+VkDeviceSize getBytesPerPixel() const {
+    return m_bytes_per_pixel;
 }
 
 VkColorSpaceKHR FormatConfig::getVkColorSpace() const {

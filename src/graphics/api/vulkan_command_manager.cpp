@@ -208,10 +208,11 @@ void VulkanCommandManager::wait(PoolTypeEnum pool_type) {
     vkQueueWaitIdle(getQueue(pool_type));
 }
 
-void VulkanCommandManager::transitionImageLayout(VkCommandBuffer command_buffer, VkImage image, VkFormat format, VkImageLayout old_layout, VkImageLayout new_layout, uint32_t mip_levels, VkPipelineStageFlags source_stage) {
+void VulkanCommandManager::transitionImageLayout(VkCommandBuffer command_buffer, VkImage image, VkFormat format, VkImageLayout old_layout, VkImageLayout new_layout, VkPipelineStageFlags source_stage, VkImageSubresourceRange subresource_range) {
     VkPipelineStageFlags destination_stage;
     
     VkImageMemoryBarrier barrier{};
+    barrier.subresourceRange = subresource_range;
     if (new_layout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL) {
         barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
         if (VulkanDevice::hasStencilComponent(format)) {
@@ -261,36 +262,28 @@ void VulkanCommandManager::transitionImageLayout(VkCommandBuffer command_buffer,
     barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.image = image;
-    //barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    barrier.subresourceRange.baseMipLevel = 0u;
-    barrier.subresourceRange.levelCount = mip_levels;
-    barrier.subresourceRange.baseArrayLayer = 0u;
-    barrier.subresourceRange.layerCount = 1u;
     vkCmdPipelineBarrier(command_buffer, source_stage, destination_stage, 0u, 0u, nullptr, 0u, nullptr, 1u, &barrier);
 }
 
-void VulkanCommandManager::copyBufferToImage(VkCommandBuffer command_buffer, VkBuffer buffer, VkImage image, VkExtent3D extent, VkImageLayout image_layout) {
+void VulkanCommandManager::copyBufferToImage(VkCommandBuffer command_buffer, VkBuffer buffer, VkImage image, VkExtent3D extent, VkImageLayout image_layout, VkImageSubresourceLayers subresource) {
     VkBufferImageCopy region{};
     region.bufferOffset = 0u;
     region.bufferRowLength = 0u;
     region.bufferImageHeight = 0u;
-    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    region.imageSubresource.mipLevel = 0u;
-    region.imageSubresource.baseArrayLayer = 0u;
-    region.imageSubresource.layerCount = 1u;
+    region.imageSubresource = subresource;
     region.imageOffset = {0, 0, 0};
     region.imageExtent = extent;
     vkCmdCopyBufferToImage(command_buffer, buffer, image, image_layout, 1u, &region);
 }
 
-void VulkanCommandManager::generateMipmaps(VkCommandBuffer command_buffer, VkImage image, VkFormat format, VkExtent2D extent, uint32_t mip_levels, VkImageLayout initial_layout, VkImageLayout post_layout) {
+void VulkanCommandManager::generateMipmaps(VkCommandBuffer command_buffer, VkImage image, VkFormat format, VkExtent2D extent, uint32_t mip_levels, VkImageLayout initial_layout, VkImageLayout post_layout, uint32_t base_layer) {
     VkImageMemoryBarrier barrier{};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
     barrier.image = image;
     barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    barrier.subresourceRange.baseArrayLayer = 0u;
+    barrier.subresourceRange.baseArrayLayer = base_layer;
     barrier.subresourceRange.layerCount = 1u;
     barrier.subresourceRange.levelCount = 1u;
 
@@ -313,14 +306,14 @@ void VulkanCommandManager::generateMipmaps(VkCommandBuffer command_buffer, VkIma
         blit.srcOffsets[1] = {mip_width, mip_height, 1};
         blit.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
         blit.srcSubresource.mipLevel = i - 1u;
-        blit.srcSubresource.baseArrayLayer = 0u;
+        blit.srcSubresource.baseArrayLayer = base_layer;
         blit.srcSubresource.layerCount = 1u;
         
         blit.dstOffsets[0] = {0, 0, 0};
         blit.dstOffsets[1] = { mip_width > 1 ? mip_width / 2 : 1, mip_height > 1 ? mip_height / 2 : 1, 1 };
         blit.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
         blit.dstSubresource.mipLevel = i;
-        blit.dstSubresource.baseArrayLayer = 0u;
+        blit.dstSubresource.baseArrayLayer = base_layer;
         blit.dstSubresource.layerCount = 1u;
         
         vkCmdBlitImage(command_buffer, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1u, &blit, VK_FILTER_LINEAR);

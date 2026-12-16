@@ -98,6 +98,7 @@ public:
     std::shared_ptr<VulkanBuffer> makeTransferCommand(std::string buffer_name, std::string buffer_type, const void* data_ptr, size_t buffer_size, uint32_t frame_index = LAST_AVAILABLE_FRAME);
     std::shared_ptr<VulkanBuffer> makeTransferCommand(std::string buffer_name, std::string buffer_type, std::shared_ptr<CpuResource> cpu_resource, uint32_t frame_index = LAST_AVAILABLE_FRAME);
     std::shared_ptr<VulkanImageBuffer> makeTransferImgCommand(const std::string& path_to_file, uint32_t frame_index = LAST_AVAILABLE_FRAME);
+    std::shared_ptr<VulkanImageBuffer> makeTransferImgCommand(const std::vector<std::string>& layer_files, uint32_t frame_index = LAST_AVAILABLE_FRAME);
     std::shared_ptr<VulkanImageBuffer> makeTransferImgCommand(VkExtent2D extent, std::shared_ptr<CpuResource> cpu_resource, std::string image_name, std::string resource_type_name = "basic_image_resource", uint32_t frame_index = LAST_AVAILABLE_FRAME);
     std::shared_ptr<VulkanImageBuffer> makeTransferImgCommand(VkExtent2D extent, const void* data_ptr, size_t buffer_size, std::string image_name, std::string resource_type_name = "basic_image_resource", uint32_t frame_index = LAST_AVAILABLE_FRAME);
     void updateCommand(const std::shared_ptr<VulkanBuffer>& data_buffer, const void* data_ptr, size_t buffer_size, uint32_t frame_index = LAST_AVAILABLE_FRAME);

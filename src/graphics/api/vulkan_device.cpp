@@ -72,28 +72,49 @@ uint32_t VulkanDevice::findMemoryType(uint32_t type_filter, VkMemoryPropertyFlag
 }
 
 VkFormat VulkanDevice::findSupportedFormat(const std::vector<VkFormat>& candidates, VkImageTiling tiling, VkFormatFeatureFlags features, VkImageUsageFlags usage, VkExtent2D extent, uint32_t mip_levels, VkSampleCountFlags sample_count, VkImageCreateFlags flags, bool bgr_native) const {
+    VkFormatProperties format_properties;
     for (VkFormat format : candidates) {
-        VkFormatProperties props;
-        vkGetPhysicalDeviceFormatProperties(m_device_abilities.physical_device, format, &props);
-        if (tiling == VK_IMAGE_TILING_LINEAR && (props.linearTilingFeatures & features) == features && checkFormatSupported(format, tiling, usage, extent, mip_levels, sample_count, flags) && bgr_native == isBGR(format)) {
+        vkGetPhysicalDeviceFormatProperties(m_device_abilities.physical_device, format, &format_properties);
+        if (tiling == VK_IMAGE_TILING_LINEAR && (format_properties.linearTilingFeatures & features) == features && checkFormatSupported(format, tiling, usage, extent, mip_levels, sample_count, flags) && bgr_native == isBGR(format)) {
             return format;
         }
-        else if (tiling == VK_IMAGE_TILING_OPTIMAL && (props.optimalTilingFeatures & features) == features && checkFormatSupported(format, tiling, usage, extent, mip_levels, sample_count, flags) && bgr_native == isBGR(format)) {
+        else if (tiling == VK_IMAGE_TILING_OPTIMAL && (format_properties.optimalTilingFeatures & features) == features && checkFormatSupported(format, tiling, usage, extent, mip_levels, sample_count, flags) && bgr_native == isBGR(format)) {
             return format;
         }
     }
     for (VkFormat format : candidates) {
-        VkFormatProperties props;
-        vkGetPhysicalDeviceFormatProperties(m_device_abilities.physical_device, format, &props);
-        if (tiling == VK_IMAGE_TILING_LINEAR && (props.linearTilingFeatures & features) == features && checkFormatSupported(format, tiling, usage, extent, mip_levels, sample_count, flags)) {
+        vkGetPhysicalDeviceFormatProperties(m_device_abilities.physical_device, format, &format_properties);
+        if (tiling == VK_IMAGE_TILING_LINEAR && (format_properties.linearTilingFeatures & features) == features && checkFormatSupported(format, tiling, usage, extent, mip_levels, sample_count, flags)) {
             return format;
         }
-        else if (tiling == VK_IMAGE_TILING_OPTIMAL && (props.optimalTilingFeatures & features) == features && checkFormatSupported(format, tiling, usage, extent, mip_levels, sample_count, flags)) {
+        else if (tiling == VK_IMAGE_TILING_OPTIMAL && (format_properties.optimalTilingFeatures & features) == features && checkFormatSupported(format, tiling, usage, extent, mip_levels, sample_count, flags)) {
             return format;
         }
     }
     
     throw std::runtime_error("failed to find supported format!");
+}
+
+bool VulkanDevice::canSample(VkFormat format, VkImageTiling tiling) const {
+    VkFormatProperties format_properties;
+    vkGetPhysicalDeviceFormatProperties(m_device_abilities.physical_device, format, &format_properties);
+    if (tiling == VK_IMAGE_TILING_LINEAR) {
+        return format_properties.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
+    }
+    else if (tiling == VK_IMAGE_TILING_OPTIMAL) {
+        return format_properties.linearTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
+    }
+}
+
+bool VulkanDevice::canFilter(VkFormat format, VkImageTiling tiling) const {
+    VkFormatProperties format_properties;
+    vkGetPhysicalDeviceFormatProperties(m_device_abilities.physical_device, format, &format_properties);
+    if (tiling == VK_IMAGE_TILING_LINEAR) {
+        return format_properties.linearTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+    }
+    else if (tiling == VK_IMAGE_TILING_OPTIMAL) {
+        return format_properties.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+    }
 }
 
 std::vector<VkSparseImageFormatProperties> VulkanDevice::findSparseFormatAbilities(VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkImageCreateFlags flags, VkSampleCountFlagBits samples) const {

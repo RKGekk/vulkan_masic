@@ -60,7 +60,7 @@ struct FullVertex {
             attribute_desc[3].binding = 0;
             attribute_desc[3].location = 3;
             attribute_desc[3].format = VK_FORMAT_R32G32B32_SFLOAT;
-            attribute_desc[3].offset = offsetof(FullVertex, tangent);
+            attribute_desc[3].offset = offsetof(FullVertex, tg);
             
             attribute_desc[4].binding = 0;
             attribute_desc[4].location = 4;

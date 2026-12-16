@@ -26,8 +26,9 @@ public:
 
     bool init(std::shared_ptr<ImageBufferConfig> image_buffer_config);
     bool init(VkImage image, std::shared_ptr<ImageBufferConfig> image_buffer_config);
-    bool init(std::shared_ptr<CommandBatch>& command_buffer, std::shared_ptr<CpuResource> pixels, std::shared_ptr<ImageBufferConfig> image_buffer_config);
+    bool init(std::shared_ptr<CommandBatch>& command_buffer, std::vector<std::shared_ptr<CpuResource>> layers_pixels, std::shared_ptr<ImageBufferConfig> image_buffer_config);
     bool init(std::shared_ptr<CommandBatch>& command_buffer, const std::shared_ptr<ImageBufferConfig>& image_buffer_config_template, const std::string& path_to_file);
+    bool init(std::shared_ptr<CommandBatch>& command_buffer, const std::shared_ptr<ImageBufferConfig>& image_buffer_config_template, const std::vector<std::string>& layer_files);
 
     void destroy() override;
 

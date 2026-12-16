@@ -50,6 +50,29 @@
             </ImageUsageFlags>
         </Format>
 
+        <Format name="basic_cubemap_image_format" select="auto">
+            <ImageType>2D</ImageType>
+            <Extent source="auto"></Extent>
+            <MipLevels>none</MipLevels>
+            <ArrayLayers>6</ArrayLayers>
+            <Samples>1_bit</Samples>
+            <Tiling>optimal</Tiling>
+            <Candidates>
+                <Format>r8g8b8a8_unorm</Format>
+            </Candidates>
+            <ColorSpace>srgb_nonlinear_khr</ColorSpace>
+            <FormatProperties>
+                <FeatureFlag>sampled_image</FeatureFlag>
+                <FeatureFlag>sampled_image_filter_linear</FeatureFlag>
+                <FeatureFlag>transfer_dst</FeatureFlag>
+                <FeatureFlag>blit_dst</FeatureFlag>
+            </FormatProperties>
+            <ImageUsageFlags>
+                <Flag>transfer_dst</Flag>
+                <Flag>sampled</Flag>
+            </ImageUsageFlags>
+        </Format>
+
         <Format name="render_target_color_format" select="auto">
             <ImageType>2D</ImageType>
             <Extent source="as_swapchain"></Extent>
@@ -572,6 +595,53 @@
             </ImageBuffer>
         </ResourceType>
 
+        <ResourceType name="cubemap_basic_resource">
+            <ImageBuffer>
+                <FormatName>basic_cubemap_image_format</FormatName>
+                <CreationLayout>undefined</CreationLayout>
+                <AfterInitLayout>shader_read_only_optimal</AfterInitLayout>
+                <MemoryProperties get_by_memory_requirements="false">
+                    <Property>device_local</Property>
+                </MemoryProperties>
+                <ExternalMemoryControl>false</ExternalMemoryControl>
+                <Samplers>
+                    <Sampler name="default_sampler">
+                        <MagFilter>linear</MagFilter>
+                        <MinFilter>linear</MinFilter>
+                        <MipmapMode>nearest</MipmapMode>
+                        <AddressModeU>clamp_to_edge</AddressModeU>
+                        <AddressModeV>clamp_to_edge</AddressModeV>
+                        <AddressModeW>clamp_to_edge</AddressModeW>
+                        <MipLodBias>0.0</MipLodBias>
+                        <AnisotropyEnable auto="false">false</AnisotropyEnable>
+                        <MaxAnisotropy auto="false">1.0</MaxAnisotropy>
+                        <CompareEnable>false</CompareEnable>
+                        <CompareOp>always</CompareOp>
+                        <MinLod>0.0</MinLod>
+                        <MaxLod by_mip="false">1.0</MaxLod>
+                        <BorderColor>int_opaque_black</BorderColor>
+                        <UnnormalizedCoordinates>false</UnnormalizedCoordinates>
+                    </Sampler>
+                </Samplers>
+                <Views>
+                    <View name="basic_cubemap_image_resource_view">
+                        <ViewType>cube</ViewType>
+                        <FormatName>basic_cubemap_image_format</FormatName>
+                        <Components r="r" g="g" b="b" a="a" />
+                        <SubresourceRange>
+                            <AspectFlags>
+                                <AspectMask>color</AspectMask>
+                            </AspectFlags>
+                            <BaseMipLevel>0</BaseMipLevel>
+                            <LevelCount>none</LevelCount>
+                            <BaseArrayLayer>0</BaseArrayLayer>
+                            <LayerCount>6</LayerCount>
+                        </SubresourceRange>
+                    </View>
+                </Views>
+            </ImageBuffer>
+        </ResourceType>
+
         <ResourceType name="render_target_color_resource">
             <ImageBuffer>
                 <FormatName>render_target_color_format</FormatName>
@@ -871,6 +941,20 @@
             <DescriptorSet>
                 <Set slot="0">basic_mvp_descriptor_set</Set>
             </DescriptorSet>
+        </Shader>
+
+        <Shader name="basic_cubemap_pixel_shader">
+            <FilePath file_name="cubemap.frag"></FilePath>
+            <EntryPointName>main</EntryPointName>
+            <Stage>fragment</Stage>
+            <SpecializationConstants>
+                <Constant name="kNonLinearColorSpace">
+                    <ConstantID>0</ConstantID>
+                    <GLSLFormat>bool</GLSLFormat>
+                    <InternalFormat>r8g8b8a8_uint</InternalFormat>
+                    <Value>true</Value>
+                </Constant>
+            </SpecializationConstants>
         </Shader>
 
         <Shader name="basic_color_vertex_shader">
@@ -1696,6 +1780,77 @@
             </RenderPass>
         </GraphicsPipeline>
 
+        <GraphicsPipeline name="cubemap_pipeline">
+            <Shaders>
+                <Shader>basic_cubemap_vertex_shader</Shader>
+                <Shader>basic_cubemap_pixel_shader</Shader>
+            </Shaders>
+            <InputAssembly>
+                <Topology>triangle_list</Topology>
+                <PrimitiveRestartEnable>false</PrimitiveRestartEnable>
+            </InputAssembly>
+            <RasterizationState>
+                <DepthClampEnable>false</DepthClampEnable>
+                <RasterizerDiscardEnable>false</RasterizerDiscardEnable>
+                <PolygonMode>fill</PolygonMode>
+                <CullMode><Flags><Flag>none</Flag></Flags></CullMode>
+                <FrontFace>clockwise</FrontFace>
+                <DepthBiasEnable>false</DepthBiasEnable>
+                <DepthBiasConstantFactor>0.0</DepthBiasConstantFactor>
+                <DepthBiasClamp>0.0</DepthBiasClamp>
+                <DepthBiasSlopeFactor>0.0</DepthBiasSlopeFactor>
+                <LineWidth>1.0</LineWidth>
+            </RasterizationState>
+            <MultisampleState sample_count_as_device="true">
+                <SampleCount>16_bit</SampleCount>
+                <SampleShadingEnable>false</SampleShadingEnable>
+                <alphaToCoverageEnable>false</alphaToCoverageEnable>
+                <alphaToOneEnable>false</alphaToOneEnable>
+            </MultisampleState>
+            <DepthStencilState>
+                <DepthTestEnable>true</DepthTestEnable>
+                <DepthWriteEnable>true</DepthWriteEnable>
+                <DepthCompareOp>always</DepthCompareOp>
+                <DepthBoundsTestEnable>false</DepthBoundsTestEnable>
+                <StencilTestEnable>false</StencilTestEnable>
+                <MinDepthBounds>0.0</MinDepthBounds>
+                <MaxDepthBounds>1.0</MaxDepthBounds>
+            </DepthStencilState>
+            <ColorBlendState>
+                <LogicOpEnable>false</LogicOpEnable>
+                <LogicOp>copy</LogicOp>
+                <Attachments>
+                    <Attachment name="color_attachment">
+                        <BlendEnable>false</BlendEnable>
+                        <SrcColorBlendFactor>one</SrcColorBlendFactor>
+                        <DstColorBlendFactor>zero</DstColorBlendFactor>
+                        <ColorBlendOp>add</ColorBlendOp>
+                        <SrcAlphaBlendFactor>one</SrcAlphaBlendFactor>
+                        <DstAlphaBlendFactor>zero</DstAlphaBlendFactor>
+                        <AlphaBlendOp>add</AlphaBlendOp>
+                        <ColorWriteMask>
+                            <Mask>r_bit</Mask>
+                            <Mask>g_bit</Mask>
+                            <Mask>b_bit</Mask>
+                            <Mask>a_bit</Mask>
+                        </ColorWriteMask>
+                    </Attachment>
+                </Attachments>
+                <BlendConstant1>0.0</BlendConstant1>
+                <BlendConstant2>0.0</BlendConstant2>
+                <BlendConstant3>0.0</BlendConstant3>
+                <BlendConstant4>0.0</BlendConstant4>
+            </ColorBlendState>
+            <DynamicState>
+                <Dynamic>viewport</Dynamic>
+                <Dynamic>scissor</Dynamic>
+            </DynamicState>
+            <RenderPass>
+                <RenderPassName>basic_mulisample_render_pass_opaque_clear</RenderPassName>
+                <SubpassName>only_subpass</SubpassName>
+            </RenderPass>
+        </GraphicsPipeline>
+
         <GraphicsPipeline name="line_pipeline">
             <Shaders>
                 <Shader>line_vertex_shader</Shader>
@@ -2280,7 +2435,7 @@
         </GraphicsRenderNode>
 
         <GraphicsRenderNode name="cubemap_render">
-            <Pipeline>line_pipeline</Pipeline>
+            <Pipeline>cubemap_pipeline</Pipeline>
             <DrawType>
                 <DrawIndexed type="all"></DrawIndexed>
             </DrawType>

@@ -160,6 +160,8 @@ set(APP_SOURCES
     "${SRC_DIR}/actors/components/coord_arrow_component.cpp"
     "${SRC_DIR}/actors/components/light_component.h"
     "${SRC_DIR}/actors/components/light_component.cpp"
+    "${SRC_DIR}/actors/components/cubemap_component.h"
+    "${SRC_DIR}/actors/components/cubemap_component.cpp"
     "${SRC_DIR}/events/ievent_data.h"
     "${SRC_DIR}/events/base_event_data.h"
     "${SRC_DIR}/events/base_event_data.cpp"

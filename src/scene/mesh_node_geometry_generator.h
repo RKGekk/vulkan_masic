@@ -33,7 +33,7 @@ public:
     std::shared_ptr<SceneNode> GenerateBoneLineInstanced(const std::string& mesh_name, const std::string& skeleton_name, float line_width, const std::shared_ptr<VulkanShadersManager>& shader_manager, const std::shared_ptr<SceneNode>& root_transform);
     //std::shared_ptr<SceneNode> GenerateSceneNodeSpline(std::shared_ptr<VulkanShadersManager> shader_manager, std::shared_ptr<SceneNode> root_transform);
     std::shared_ptr<SceneNode> GenerateSceneNodeSpline(const std::string& mesh_name, float line_width, const std::vector<KeyframeMatrixTranslation>& keyframes, size_t points_per_spline, const std::shared_ptr<VulkanShadersManager>& shader_manager, const std::shared_ptr<SceneNode>& root_transform);
-    //std::shared_ptr<SceneNode> GenerateSceneNodeBox(std::shared_ptr<VulkanShadersManager> shader_manager, std::shared_ptr<SceneNode> root_transform);
+    std::shared_ptr<SceneNode> GenerateSceneNodeBox(const std::string& mesh_name, float extent, const std::shared_ptr<VulkanShadersManager>& shader_manager, const std::shared_ptr<SceneNode>& root_transform);
     //std::shared_ptr<SceneNode> GenerateSceneNodeSphere(std::shared_ptr<VulkanShadersManager> shader_manager, std::shared_ptr<SceneNode> root_transform);
     //std::shared_ptr<SceneNode> GenerateSceneNodeGeosphere(std::shared_ptr<VulkanShadersManager> shader_manager, std::shared_ptr<SceneNode> root_transform);
     //std::shared_ptr<SceneNode> GenerateSceneNodeCylinder(std::shared_ptr<VulkanShadersManager> shader_manager, std::shared_ptr<SceneNode> root_transform);

@@ -134,6 +134,19 @@ std::shared_ptr<VulkanImageBuffer> VulkanResourcesManager::create_image(const st
 	return image;
 }
 
+std::shared_ptr<VulkanImageBuffer> VulkanResourcesManager::create_image(const std::vector<std::string>& layer_files, std::shared_ptr<CommandBatch>& cpy_cmd) {
+	if(m_image_map.contains(layer_files[0])) return m_image_map[layer_files[0]];
+
+	std::shared_ptr<ImageBufferConfig> image_config_template = m_image_buffer_config_map.at("cubemap_basic_resource"s);
+	std::shared_ptr<VulkanImageBuffer> image = std::make_shared<VulkanImageBuffer>(m_device, layer_files);
+	image->init(cpy_cmd, image_config_template, layer_files);
+
+	m_image_map[layer_files[0]] = image;
+	m_image_buffer_config_map[image->getImageConfig()->getName()] = image->getImageConfig();
+
+	return image;
+}
+
 std::shared_ptr<VulkanImageBuffer> VulkanResourcesManager::create_image(std::shared_ptr<CpuResource> cpu_resource, std::shared_ptr<CommandBatch>& cpy_cmd, VkExtent2D extent, std::string image_name, std::string resource_type_name) {
 	if(m_image_map.contains(image_name)) return m_image_map[image_name];
 
@@ -142,7 +155,7 @@ std::shared_ptr<VulkanImageBuffer> VulkanResourcesManager::create_image(std::sha
 	std::shared_ptr<ImageBufferConfig> image_buffer_config = image_config_template->makeInstance(image_buffer_config_name, extent);
 
 	std::shared_ptr<VulkanImageBuffer> image = std::make_shared<VulkanImageBuffer>(m_device, image_name);
-	image->init(cpy_cmd, std::move(cpu_resource), image_buffer_config);
+	image->init(cpy_cmd, {std::move(cpu_resource)}, image_buffer_config);
 
 	m_image_map[image_name] = image;
 	//m_image_buffer_config_map[image_buffer_config_name] = std::move(image_buffer_config);

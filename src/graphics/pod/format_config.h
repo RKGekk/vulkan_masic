@@ -64,9 +64,12 @@ public:
     VkFormat getVkFormat() const;
     void setVkFormat(VkFormat format);
     float getAspect() const;
+    VkDeviceSize getBytesPerPixel() const;
     VkColorSpaceKHR getVkColorSpace() const;
     void setVkColorSpace(VkColorSpaceKHR color_space);
     bool hasStencil() const;
+    bool canSample() const;
+    bool canFilter() const;
     size_t getRawFormatBytesCount() const;
 
     VkSurfaceFormatKHR getVkSurfaceFormat() const;
@@ -82,6 +85,7 @@ private:
     VkExtent2D m_extent_2D;
     VkExtent3D m_extent_3D;
     float m_aspect;
+    VkDeviceSize m_bytes_per_pixel;
     uint32_t m_mip_levels;
     bool m_mip_auto;
     uint32_t m_array_layers;
@@ -92,5 +96,7 @@ private:
 
     VkFormat m_format;
     bool m_has_stencil;
+    bool m_can_sample;
+    bool m_can_filter;
     VkColorSpaceKHR m_color_space;
 };
