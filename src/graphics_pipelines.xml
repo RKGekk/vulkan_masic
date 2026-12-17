@@ -251,7 +251,7 @@
                         <Flag>vertex</Flag>
                     </ShaderStageFlags>
                 </LayoutBinding>
-                <LayoutBinding name="texure_sampler">
+                <LayoutBinding name="cubemap_texture_sampler">
                     <Binding>2</Binding>
                     <DescriptorType>combined_image_sampler</DescriptorType>
                     <DescriptorCount>1</DescriptorCount>
@@ -2502,6 +2502,16 @@
                         <BufferResourceType>model_uniform_resource</BufferResourceType>
                         <UpdateFunctionName>model_matrices_update</UpdateFunctionName>
                     </Buffer>
+                </LayoutBinding>
+                <LayoutBinding name="cubemap_texture_sampler" resource_creation_point="External">
+                    <Image>
+                        <Sampler>
+                            <Type>FromImageBuffer</Type>
+                        </Sampler>
+                        <ImageBufferResourceType>cubemap_basic_resource</ImageBufferResourceType>
+                        <ImageViewResourceType>basic_cubemap_image_resource_view</ImageViewResourceType>
+                        <ReadImageLayout>shader_read_only_optimal</ReadImageLayout>
+                    </Image>
                 </LayoutBinding>
             </DescriptorResourcesCreateAndUpdate>
         </GraphicsRenderNode>
