@@ -268,7 +268,7 @@ float FormatConfig::getAspect() const {
     return m_aspect;
 }
 
-VkDeviceSize getBytesPerPixel() const {
+VkDeviceSize FormatConfig::getBytesPerPixel() const {
     return m_bytes_per_pixel;
 }
 

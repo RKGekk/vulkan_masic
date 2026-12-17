@@ -104,6 +104,7 @@ bool VulkanDevice::canSample(VkFormat format, VkImageTiling tiling) const {
     else if (tiling == VK_IMAGE_TILING_OPTIMAL) {
         return format_properties.linearTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
     }
+    throw std::runtime_error("no tiling supported format!");
 }
 
 bool VulkanDevice::canFilter(VkFormat format, VkImageTiling tiling) const {
@@ -115,6 +116,7 @@ bool VulkanDevice::canFilter(VkFormat format, VkImageTiling tiling) const {
     else if (tiling == VK_IMAGE_TILING_OPTIMAL) {
         return format_properties.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
     }
+    throw std::runtime_error("no tiling supported format!");
 }
 
 std::vector<VkSparseImageFormatProperties> VulkanDevice::findSparseFormatAbilities(VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkImageCreateFlags flags, VkSampleCountFlagBits samples) const {

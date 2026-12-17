@@ -138,8 +138,8 @@ std::shared_ptr<VulkanImageBuffer> VulkanResourcesManager::create_image(const st
 	if(m_image_map.contains(layer_files[0])) return m_image_map[layer_files[0]];
 
 	std::shared_ptr<ImageBufferConfig> image_config_template = m_image_buffer_config_map.at("cubemap_basic_resource"s);
-	std::shared_ptr<VulkanImageBuffer> image = std::make_shared<VulkanImageBuffer>(m_device, layer_files);
-	image->init(cpy_cmd, image_config_template, layer_files);
+	std::shared_ptr<VulkanImageBuffer> image = std::make_shared<VulkanImageBuffer>(m_device, layer_files[0]);
+	image->init(cpy_cmd, std::move(image_config_template), layer_files);
 
 	m_image_map[layer_files[0]] = image;
 	m_image_buffer_config_map[image->getImageConfig()->getName()] = image->getImageConfig();
