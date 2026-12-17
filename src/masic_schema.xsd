@@ -1970,6 +1970,13 @@
 
     <xs:complexType name="ImageBufferComplexType">
         <xs:sequence>
+            <xs:element name="Flags" minOccurs="0" maxOccurs="1">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="Flag" type="target:ImageBufferFlagsSimpleType"></xs:element>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
             <xs:element name="FormatName" type="xs:string" minOccurs="1" maxOccurs="1"></xs:element>
             <xs:element name="CreationLayout" type="target:ImageLayoutSimpleType" minOccurs="1" maxOccurs="1"></xs:element>
             <xs:element name="AfterInitLayout" type="target:ImageLayoutSimpleType" minOccurs="1" maxOccurs="1"></xs:element>
@@ -2027,6 +2034,40 @@
             <xs:enumeration value="video_profile_independent_khr"></xs:enumeration>
             <xs:enumeration value="device_address_capture_replay_ext"></xs:enumeration>
             <xs:enumeration value="device_address_capture_replay_khr"></xs:enumeration>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="ImageBufferFlagsSimpleType">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="sparse_binding"></xs:enumeration>
+            <xs:enumeration value="sparse_residency"></xs:enumeration>
+            <xs:enumeration value="sparse_aliased"></xs:enumeration>
+            <xs:enumeration value="mutable_format"></xs:enumeration>
+            <xs:enumeration value="cube_compatible"></xs:enumeration>
+            <xs:enumeration value="alias"></xs:enumeration>
+            <xs:enumeration value="split_instance_bind_regions"></xs:enumeration>
+            <xs:enumeration value="2d_array_compatible"></xs:enumeration>
+            <xs:enumeration value="block_texel_view_compatible"></xs:enumeration>
+            <xs:enumeration value="extended_usage"></xs:enumeration>
+            <xs:enumeration value="protected"></xs:enumeration>
+            <xs:enumeration value="disjoint"></xs:enumeration>
+            <xs:enumeration value="corner_sampled_bit_nv"></xs:enumeration>
+            <xs:enumeration value="descriptor_heap_capture_replay_bit_ext"></xs:enumeration>
+            <xs:enumeration value="sample_locations_compatible_depth_bit_ext"></xs:enumeration>
+            <xs:enumeration value="subsampled_bit_ext"></xs:enumeration>
+            <xs:enumeration value="multisampled_render_to_single_sampled_bit_ext"></xs:enumeration>
+            <xs:enumeration value="2d_view_compatible_bit_ext"></xs:enumeration>
+            <xs:enumeration value="video_profile_independent_bit_khr"></xs:enumeration>
+            <xs:enumeration value="fragment_density_map_offset_bit_ext"></xs:enumeration>
+            <xs:enumeration value="alias_single_layer_descriptor_bit_khr"></xs:enumeration>
+            <xs:enumeration value="split_instance_bind_regions_bit_khr"></xs:enumeration>
+            <xs:enumeration value="2d_array_compatible_bit_khr"></xs:enumeration>
+            <xs:enumeration value="block_texel_view_compatible_bit_khr"></xs:enumeration>
+            <xs:enumeration value="extended_usage_bit_khr"></xs:enumeration>
+            <xs:enumeration value="disjoint_bit_khr"></xs:enumeration>
+            <xs:enumeration value="alias_bit_khr"></xs:enumeration>
+            <xs:enumeration value="descriptor_buffer_capture_replay_bit_ext"></xs:enumeration>
+            <xs:enumeration value="fragment_density_map_offset_bit_qcom"></xs:enumeration>
         </xs:restriction>
     </xs:simpleType>
 

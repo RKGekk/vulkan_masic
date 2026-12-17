@@ -49,12 +49,12 @@
         <Scale x="1.000000" y="1.000000" z="1.000000" />
       </TransformComponent>
       <CubemapComponent>
-        <cubemap_px_file>artificial_planet_close_px</cubemap_px_file>
-        <cubemap_mx_file>artificial_planet_close_mx</cubemap_mx_file>
-        <cubemap_py_file>artificial_planet_close_py</cubemap_py_file>
-        <cubemap_my_file>artificial_planet_close_my</cubemap_my_file>
-        <cubemap_pz_file>artificial_planet_close_pz</cubemap_pz_file>
-        <cubemap_mz_file>artificial_planet_close_mz</cubemap_mz_file>
+        <cubemap_px_file>textures/artificial_planet_close_px.png</cubemap_px_file>
+        <cubemap_mx_file>textures/artificial_planet_close_mx.png</cubemap_mx_file>
+        <cubemap_py_file>textures/artificial_planet_close_py.png</cubemap_py_file>
+        <cubemap_my_file>textures/artificial_planet_close_my.png</cubemap_my_file>
+        <cubemap_pz_file>textures/artificial_planet_close_pz.png</cubemap_pz_file>
+        <cubemap_mz_file>textures/artificial_planet_close_mz.png</cubemap_mz_file>
         <extent_size>10.0</extent_size>
       </CubemapComponent>
     </Actor>

@@ -19,22 +19,14 @@ bool ImageBufferConfig::init(const std::shared_ptr<VulkanDevice>& device, std::s
 
     m_name = std::move(name);
 
-    pugi::xml_node image_buffer_flags_node = image_buffer_data.child("Falgs");
+    pugi::xml_node image_buffer_flags_node = image_buffer_data.child("Flags");
     if(image_buffer_flags_node) {
         for (pugi::xml_node flag_node = image_buffer_flags_node.first_child(); flag_node; flag_node = flag_node.next_sibling()) {
 		    m_image_info.flags |= getVkImageCreateFlag(flag_node.text().as_string());
 		}
     }
 
-    m_format = format_manager->getFormat(image_buffer_data.child("FormatName").text().as_string());
-    m_image_info.imageType = m_format->getVkImageType();
-    m_image_info.format = m_format->getVkFormat();
-    m_image_info.extent = m_format->getExtent3D();
-    m_image_info.mipLevels = m_format->getMipLevels();
-    m_image_info.arrayLayers = m_format->getArrayLayers();
-    m_image_info.samples = m_format->getSamplesCount();
-    m_image_info.tiling = m_format->getTiling();
-    m_image_info.usage = m_format->getImageUsage();
+    setFormat(format_manager->getFormat(image_buffer_data.child("FormatName").text().as_string()));
     
     bool has_stencil = device->hasStencilComponent(m_image_info.format);
     std::string initial_layout_str = image_buffer_data.child("CreationLayout").text().as_string();
@@ -158,6 +150,21 @@ const std::shared_ptr<FormatConfig>& ImageBufferConfig::getFormat() const {
     return m_format;
 }
 
+void ImageBufferConfig::setFormat(std::shared_ptr<FormatConfig> new_format) {
+    Application& app = Application::Get();
+    VulkanRenderer& renderer = Application::GetRenderer();
+
+    m_format = std::move(new_format);
+    m_image_info.imageType = m_format->getVkImageType();
+    m_image_info.format = m_format->getVkFormat();
+    m_image_info.extent = m_format->getExtent3D();
+    m_image_info.mipLevels = m_format->getMipLevels();
+    m_image_info.arrayLayers = m_format->getArrayLayers();
+    m_image_info.samples = m_format->getSamplesCount();
+    m_image_info.tiling = m_format->getTiling();
+    m_image_info.usage = m_format->getImageUsage();
+}
+
 const std::unordered_map<std::string, std::shared_ptr<ImageBufferViewConfig>>& ImageBufferConfig::getViewInfoMap() const {
     return m_image_view_info_map;
 }
@@ -186,7 +193,7 @@ std::shared_ptr<ImageBufferConfig> ImageBufferConfig::makeInstance(std::string i
     instance_ptr->m_name = std::move(image_instance_name);
     instance_ptr->m_image_info = m_image_info;
     instance_ptr->m_after_init_layout = m_after_init_layout;
-    instance_ptr->m_format = m_format->makeInstance(instance_ptr->m_name + "_format", extent);
+    instance_ptr->setFormat(m_format->makeInstance(instance_ptr->m_name + "_format", extent));
 
     for(const auto&[view_type_name, view_cfg_ptr] : m_image_view_info_map) {
         instance_ptr->m_image_view_info_map[view_type_name] = std::make_shared<ImageBufferViewConfig>();

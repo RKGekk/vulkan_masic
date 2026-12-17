@@ -53,7 +53,7 @@
         <Format name="basic_cubemap_image_format" select="auto">
             <ImageType>2D</ImageType>
             <Extent source="auto"></Extent>
-            <MipLevels>none</MipLevels>
+            <MipLevels>auto</MipLevels>
             <ArrayLayers>6</ArrayLayers>
             <Samples>1_bit</Samples>
             <Tiling>optimal</Tiling>
@@ -68,6 +68,7 @@
                 <FeatureFlag>blit_dst</FeatureFlag>
             </FormatProperties>
             <ImageUsageFlags>
+                <Flag>transfer_src</Flag>
                 <Flag>transfer_dst</Flag>
                 <Flag>sampled</Flag>
             </ImageUsageFlags>
@@ -626,6 +627,9 @@
 
         <ResourceType name="cubemap_basic_resource">
             <ImageBuffer>
+                <Flags>
+                    <Flag>cube_compatible</Flag>
+                </Flags>
                 <FormatName>basic_cubemap_image_format</FormatName>
                 <CreationLayout>undefined</CreationLayout>
                 <AfterInitLayout>shader_read_only_optimal</AfterInitLayout>

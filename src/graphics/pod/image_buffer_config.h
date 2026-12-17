@@ -34,6 +34,7 @@ public:
     void setSampler(std::shared_ptr<VulkanSampler> sampler);
     const std::shared_ptr<VulkanSampler>& getSampler() const;
     const std::shared_ptr<FormatConfig>& getFormat() const;
+    void setFormat(std::shared_ptr<FormatConfig> new_format);
     const std::unordered_map<std::string, std::shared_ptr<ImageBufferViewConfig>>& getViewInfoMap() const;
     VkMemoryPropertyFlags getMemoryProperties() const;
     void setMemoryProperties(VkMemoryPropertyFlags props);

@@ -118,6 +118,7 @@ bool VulkanImageBuffer::init(std::shared_ptr<CommandBatch>& command_buffer, std:
         VulkanRenderer& renderer = Application::GetRenderer();
         std::shared_ptr<VulkanResourcesManager>& resources_manager = renderer.getResourcesManager();
         
+        // its possible to copy all buffers at once
         for(size_t layer_ct = 0u; layer_ct < layers_sz; ++layer_ct) {
             std::shared_ptr<CpuResource> cpu_resource = std::move(layers_pixels[layer_ct]);
 
@@ -125,16 +126,22 @@ bool VulkanImageBuffer::init(std::shared_ptr<CommandBatch>& command_buffer, std:
             command_buffer->addResource(staging_buffer);
 
             if(m_image_config->getImageInfo().initialLayout != VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL) {
+                VkImageSubresourceRange subresource_range {};
+                subresource_range.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+                subresource_range.baseMipLevel = 0u;
+                subresource_range.levelCount = VK_REMAINING_MIP_LEVELS;
+                subresource_range.baseArrayLayer = layer_ct;
+                subresource_range.layerCount = 1u;
                 VulkanCommandManager::transitionImageLayout(
                     command_buffer->getCommandBufer(),
                     m_image,
                     m_image_config->getImageInfo().format,
                     m_image_config->getImageInfo().initialLayout,
                     VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                    m_image_config->getImageInfo().mipLevels
+                    VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                    subresource_range
                 );
             }
-            image_layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
 
             VkImageSubresourceLayers subresource;
             subresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -151,6 +158,7 @@ bool VulkanImageBuffer::init(std::shared_ptr<CommandBatch>& command_buffer, std:
                 subresource
             );
         }
+        image_layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     }
 
     if(m_image_config->getImageInfo().mipLevels != 1u) {
@@ -190,15 +198,21 @@ bool VulkanImageBuffer::init(std::shared_ptr<CommandBatch>& command_buffer, cons
     int tex_height;
     int tex_channels;
     //stbi_set_flip_vertically_on_load(true);
-    stbi_uc* pixels = stbi_load(path_to_file.c_str(), &tex_width, &tex_height, &tex_channels, STBI_rgb_alpha);
+    stbi_uc* pixels = stbi_load(path_to_file.c_str(), &tex_width, &tex_height, &tex_channels, STBI_rgb_alpha); // with STBI_rgb_alpha flag stb_image automatically expands the loaded data to 4 channels (RGBA)
     if (!pixels) {
         throw std::runtime_error("failed to load texture image!");
     }
-    size_t array_size = static_cast<size_t>(tex_width) * tex_height * tex_channels;
+    
+    std::shared_ptr<ImageBufferConfig> image_buffer_config = image_buffer_config_template->makeInstance(path_to_file + "_cfg"s, {(uint32_t)tex_width, (uint32_t)tex_height});
+    VkDeviceSize img_cfg_bpp = image_buffer_config->getFormat()->getBytesPerPixel();
+    if(img_cfg_bpp != 4u) {
+        throw std::runtime_error("image config format need to be 32 byte long!");
+    }
+    //size_t array_size = static_cast<size_t>(tex_width) * tex_height * tex_channels;
+    size_t array_size = static_cast<size_t>(tex_width) * tex_height * img_cfg_bpp;
     const char* array_start = reinterpret_cast<const char*>(pixels);
     const char* array_end = array_start + array_size;
 
-    std::shared_ptr<ImageBufferConfig> image_buffer_config = image_buffer_config_template->makeInstance(path_to_file + "_cfg"s, {(uint32_t)tex_width, (uint32_t)tex_height});
     std::shared_ptr<CpuResource> img_buff = std::make_shared<CpuResource>(path_to_file + "_image_CPU"s);
 	img_buff->init({array_start, array_end});
     bool result = init(command_buffer, {std::move(img_buff)}, std::move(image_buffer_config));
@@ -224,17 +238,22 @@ bool VulkanImageBuffer::init(std::shared_ptr<CommandBatch>& command_buffer, cons
         int tex_height;
         int tex_channels;
         //stbi_set_flip_vertically_on_load(true);
-        stbi_uc* pixels = stbi_load(path_to_file.c_str(), &tex_width, &tex_height, &tex_channels, STBI_rgb_alpha);
+        stbi_uc* pixels = stbi_load(path_to_file.c_str(), &tex_width, &tex_height, &tex_channels, STBI_rgb_alpha); // with STBI_rgb_alpha flag stb_image automatically expands the loaded data to 4 channels (RGBA)
         if (!pixels) {
             throw std::runtime_error("failed to load texture image!");
         }
-        size_t array_size = static_cast<size_t>(tex_width) * tex_height * tex_channels;
-        const char* array_start = reinterpret_cast<const char*>(pixels);
-        const char* array_end = array_start + array_size;
-
         if(image_ct == 0u) {
             image_buffer_config = image_buffer_config_template->makeInstance(path_to_file + "_cfg"s, {(uint32_t)tex_width, (uint32_t)tex_height});
         }
+        VkDeviceSize img_cfg_bpp = image_buffer_config->getFormat()->getBytesPerPixel();
+        if(img_cfg_bpp != 4u) {
+            throw std::runtime_error("image config format need to be 32 byte long!");
+        }
+        //size_t array_size = static_cast<size_t>(tex_width) * tex_height * tex_channels;
+        size_t array_size = static_cast<size_t>(tex_width) * tex_height * img_cfg_bpp;
+        const char* array_start = reinterpret_cast<const char*>(pixels);
+        const char* array_end = array_start + array_size;
+        
         std::shared_ptr<CpuResource> img_buff = std::make_shared<CpuResource>(path_to_file + "_image_CPU"s);
 	    img_buff->init({array_start, array_end});
         layers_images.push_back(std::move(img_buff));
