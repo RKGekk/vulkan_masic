@@ -125,7 +125,7 @@ void GraphicsRenderNode::render(VkCommandBuffer secondary_command_buffer, uint32
     BindFlags enum_bind = static_cast<BindFlags>(bind_flags);
 
     if(getExecutionBypass()) return;
-    if(!m_dirty_read_dependency) return;
+    //if(!m_dirty_read_dependency) return;
 
     if(m_node_config->getDrawType() == GraphicsRenderNodeConfig::DrawType::DRAW && m_node_config->getVertexCountType() == GraphicsRenderNodeConfig::VertexCountType::EXACT && m_node_config->getVertexCount() == 0u) return;
     if(m_node_config->getDrawType() == GraphicsRenderNodeConfig::DrawType::DRAW_INDEXED && m_node_config->getIndexCountType() == GraphicsRenderNodeConfig::IndexCountType::EXACT && m_node_config->getIndexCount() == 0u) return;

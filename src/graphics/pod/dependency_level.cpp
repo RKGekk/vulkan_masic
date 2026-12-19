@@ -90,6 +90,7 @@ int DependencyLevel::getLevel() const {
 }
 
 void DependencyLevel::addNode(std::shared_ptr<RenderNode> node) {
+    
     m_nodes.insert(node);
 
     if(std::shared_ptr<GraphicsRenderNode> graphics_node = std::dynamic_pointer_cast<GraphicsRenderNode>(node)) {

@@ -267,6 +267,7 @@ void RenderGraph::build_dependency_levels() {
     }
 
     for (const auto&[node_ptr, level] : node_dist_to_start) {
+        //node_ptr->setDirtyRead
         m_dependency_levels[level]->addNode(node_ptr);
         m_render_node_dependency_level[node_ptr] = level;
     }

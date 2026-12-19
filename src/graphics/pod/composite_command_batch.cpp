@@ -101,7 +101,7 @@ void CompositeCommandBatch::endPrimaryCommandBuffer() {
 }
 
 void CompositeCommandBatch::endSecondaryCommandBuffer(size_t index) {
-    m_secondary_command_buffer->endCommandBuffer();
+    m_secondary_command_buffer->endCommandBuffer(index);
 
     if(index != CommandBatch::SELECT_ALL_BUFFERS) {
         m_recorded_secondary[index] = true;
