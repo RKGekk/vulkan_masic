@@ -58,7 +58,7 @@
             <Samples>1_bit</Samples>
             <Tiling>optimal</Tiling>
             <Candidates>
-                <Format>r8g8b8a8_unorm</Format>
+                <Format>r8g8b8a8_srgb</Format>
             </Candidates>
             <ColorSpace>srgb_nonlinear_khr</ColorSpace>
             <FormatProperties>

@@ -21,7 +21,7 @@ layout(location = 4) in vec2 in_uv;
 layout(location = 0) out vec3 vert_texcoord;
 
 void main() {
-    vec3 position = mat3(model_ubo.model) * in_position.xyz;
+    vec3 position = mat3(camera_ubo.view * model_ubo.model) * in_position.xyz;
     gl_Position = (camera_ubo.proj * vec4(position, 0.0f)).xyzz;
     vert_texcoord = in_position.xyz;
 }
